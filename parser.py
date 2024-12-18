@@ -1,0 +1,109 @@
+def parse_response(response):
+    return [
+        response.company.name if response.company else None,
+        response.company.description if response.company else None,
+        (
+            response.company.contact_information.email
+            if response.company and response.company.contact_information
+            else None
+        ),
+        (
+            response.company.contact_information.phone
+            if response.company and response.company.contact_information
+            else None
+        ),
+        (
+            response.company.contact_information.address
+            if response.company and response.company.contact_information
+            else None
+        ),
+        (
+            response.company.contact_information.industry
+            if response.company and response.company.contact_information
+            else None
+        ),
+        (
+            response.company.contact_information.company_size
+            if response.company and response.company.contact_information
+            else None
+        ),
+        (
+            response.company.contact_information.website
+            if response.company and response.company.contact_information
+            else None
+        ),
+        response.job_title,
+        response.job_overview,
+        ",".join(response.job_requirements) if response.job_requirements else None,
+        (
+            ",".join(response.job_responsibilities)
+            if response.job_responsibilities
+            else None
+        ),
+        response.job_salary,
+        ",".join(response.job_tags) if response.job_tags else None,
+        response.is_remote,
+        response.is_full_time,
+        response.is_part_time,
+        response.is_contract,
+        response.is_internship,
+        (
+            response.is_open_to_Nigerians
+            if response.is_open_to_Nigerians is not None
+            else None
+        ),
+        response.is_remote_anywhere,
+        response.office_location,
+        response.is_pay_monthly if response.is_pay_monthly is not None else None,
+        response.is_pay_hourly if response.is_pay_hourly is not None else None,
+        (
+            response.is_open_to_relocation
+            if response.is_open_to_relocation is not None
+            else None
+        ),
+        response.application_deadline,
+        response.experience_level,
+        response.education_requirements,
+        ",".join(response.benefits) if response.benefits else None,
+        ",".join(response.technologies) if response.technologies else None,
+        response.working_hours,
+        response.timezone,
+        ",".join(response.languages) if response.languages else None,
+    ]
+
+
+parsed_headers = [
+    "llm_company_name",
+    "llm_company_description",
+    "llm_company_email",
+    "llm_company_phone",
+    "llm_company_address",
+    "llm_company_industry",
+    "llm_company_size",
+    "llm_company_website",
+    "llm_job_title",
+    "llm_job_overview",
+    "llm_job_requirements",
+    "llm_job_responsibilities",
+    "llm_job_salary",
+    "llm_job_tags",
+    "is_remote",
+    "is_full_time",
+    "is_part_time",
+    "is_contract",
+    "is_internship",
+    "is_open_to_Nigerians",
+    "is_remote_anywhere",
+    "office_location",
+    "is_pay_monthly",
+    "is_pay_hourly",
+    "is_open_to_relocation",
+    "application_deadline",
+    "experience_level",
+    "education_requirements",
+    "benefits",
+    "technologies",
+    "working_hours",
+    "timezone",
+    "languages",
+]
