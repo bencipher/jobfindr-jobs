@@ -30,14 +30,14 @@ jobs:
         pip install -r requirements.txt || true
 
     - name: Set API Keys as Environment Variables
-      with:
+      env:
         GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         SUPABASE_URL: ${{ secrets.BATCH_SIZE }}
         SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
         OUTPUT_FILEPATH: ${{ secrets.OUTPUT_FILEPATH }}
         INPUT_FILEPATH: ${{ secrets.INPUT_FILEPATH }}
 
-      env:
+      
         RATE_LIMIT: ${{ secrets.RATE_LIMIT }}
         TIME_WINDOW: ${{ secrets.TIME_WINDOW }}
         BATCH_SIZE: ${{ secrets.BATCH_SIZE }}
