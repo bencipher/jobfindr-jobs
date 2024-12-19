@@ -43,8 +43,9 @@ jobs:
         BATCH_SIZE: ${{ secrets.BATCH_SIZE }}
       run: echo "Environment variables set."
     - name: Echo some env vars and secrets
-      run:
-        echo  ${{ secrets.OUTPUT_FILEPATH }} && echo ${{ secrets.RATE_LIMIT }}
+      run: |
+        echo ${{ secrets.OUTPUT_FILEPATH }} && echo ${{ secrets.RATE_LIMIT }}
+
     - name: Run Scraper Script
       run: python etl_stage4_llm.py
 
