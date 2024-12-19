@@ -2,3 +2,7 @@ langchain
 langchain-groq 
 tenacity
 pydantic
+supabase
+tqdm
+bs4
+pydantic
