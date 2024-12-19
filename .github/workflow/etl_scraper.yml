@@ -2,6 +2,15 @@ name: Run Scraper and Upload to Database Save Local files in BLOB
 
 on:
   workflow_dispatch: # Allows you to manually trigger this workflow
+    inputs:
+      logLevel:
+        description: 'Log level'
+        required: true
+        default: 'warning'
+      environment:
+        description: 'Start scraping jobs'
+        required: false
+        default: 'staging'
 
 jobs:
   run-scraper:
