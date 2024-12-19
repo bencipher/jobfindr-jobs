@@ -1,0 +1,51 @@
+name: Run Scraper and Upload to Database Save Local files in BLOB
+
+on:
+  workflow_dispatch: # Allows you to manually trigger this workflow
+
+jobs:
+  run-scraper:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install Dependencies
+      run: |
+        pip install -r requirements.txt || true
+
+    - name: Set API Keys as Environment Variables
+      env:
+        GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        OUTPUT_FILEPATH: ${{ secrets.OUTPUT_FILEPATH }}
+        INPUT_FILEPATH: ${{ secrets.INPUT_FILEPATH }}
+        RATE_LIMIT: ${{ secrets.RATE_LIMIT }}
+        TIME_WINDOW: ${{ secrets.TIME_WINDOW }}
+        BATCH_SIZE: ${{ secrets.BATCH_SIZE }}
+        SUPABASE_URL: ${{ secrets.BATCH_SIZE }}
+        SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+      run: echo "Environment variables set."
+
+    - name: Run Scraper Script
+      run: python etl_stage4_llm.py
+
+    # - name: Install rclone
+    #   run: |
+    #     curl https://rclone.org/install.sh | sudo bash
+
+    # - name: Configure rclone with Google Drive
+    #   env:
+    #     RCLONE_CONFIG: ${{ secrets.RCLONE_CONFIG }}
+    #   run: |
+    #     mkdir -p ~/.config/rclone
+    #     echo "${RCLONE_CONFIG}" > ~/.config/rclone/rclone.conf
+
+    # - name: Upload Results to Google Drive
+    #   run: |
+    #     rclone copy /content/drive/MyDrive/jobfindr/listing_classified.csv gdrive:/JobFindrResults/ -v
