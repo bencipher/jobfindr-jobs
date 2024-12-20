@@ -28,27 +28,20 @@ jobs:
     - name: Install Dependencies
       run: |
         pip install -r requirements.txt || true
-
-    - name: Set API Keys as Environment Variables
-      with:
+        
+    
+    - name: Run Scraper Script
+      env:
         GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        SUPABASE_URL: ${{ secrets.BATCH_SIZE }}
+        SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
         OUTPUT_FILEPATH: ${{ secrets.OUTPUT_FILEPATH }}
         INPUT_FILEPATH: ${{ secrets.INPUT_FILEPATH }}
-
-      env:
-        RATE_LIMIT: ${{ secrets.RATE_LIMIT }}
-        TIME_WINDOW: ${{ secrets.TIME_WINDOW }}
-        BATCH_SIZE: ${{ secrets.BATCH_SIZE }}
-      run: echo "Environment variables set."
-    
-    - name: Echo some env vars and secrets
-      run: |
-        echo ${{ secrets.OUTPUT_FILEPATH }} && echo ${{ secrets.RATE_LIMIT }}
-
-    - name: Run Scraper Script
+        RATE_LIMIT: ${{ vars.RATE_LIMIT }}
+        TIME_WINDOW: ${{ vars.TIME_WINDOW }}
+        BATCH_SIZE: ${{ vars.BATCH_SIZE }}
       run: python etl_stage4_llm.py
+    
 
     - name: Upload Output File to GitHub
       env:
@@ -57,31 +50,35 @@ jobs:
         FILE_PATH=${{ secrets.OUTPUT_FILEPATH }}
         REPO_NAME="bencipher/jobfindr-jobs"  # Replace with your repo
         BRANCH="main"  # Branch to upload to
-
+    
+        # Encode the file to Base64
+        ENCODED_CONTENT=$(base64 $FILE_PATH)
+    
         # Upload the file to GitHub
-        curl -X PUT -H "Authorization: token $GITHUB_TOKEN" \
-        -H "Accept: application/vnd.github.v3+json" \
-        -d "{\"message\": \"Upload output file\", \"content\": \"$(base64 $FILE_PATH)\", \"branch\": \"$BRANCH\"}" \
-        "https://api.github.com/repos/$REPO_NAME/contents/$(basename $FILE_PATH)"
+        curl -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" \
+          -H "Accept: application/vnd.github.v3+json" \
+          -H "X-GitHub-Api-Version: 2022-11-28" \
+          -d "{\"message\": \"Upload output file\", \"content\": \"$ENCODED_CONTENT\", \"branch\": \"$BRANCH\", \"committer\": {\"name\": \"BCX\", \"email\": \"bencipher@github.com\"}}" \
+          "https://api.github.com/repos/$REPO_NAME/contents/$(basename $FILE_PATH)"
 
-    - name: Commit files
-      id: commit
-      run: |
-        git config --local user.email "action@github.com"
-        git config --local user.name "github-actions"
-        git add --all
-        if [-z "$(git status --porcelain)"]; then
-          echo "::set-output name=push::false"
-        else
-          git commit -m "Add changes based on created files" -a
-          echo "::set-output name=push::true"
-        fi
-      shell: bash
-    - name: Push changes
-      if: steps.commit.outputs.push == 'true'
-      uses: ad-m/github-push-action@master
-      with:
-        github_token: ${{ secrets.GITHUB_TOKEN }}
+    # - name: Commit files
+    #   id: commit
+    #   run: |
+    #     git config --local user.email "action@github.com"
+    #     git config --local user.name "github-actions"
+    #     git add --all
+    #     if [-z "$(git status --porcelain)"]; then
+    #       echo "::set-output name=push::false"
+    #     else
+    #       git commit -m "Add changes based on created files" -a
+    #       echo "::set-output name=push::true"
+    #     fi
+    #   shell: bash
+    # - name: Push changes
+    #   if: steps.commit.outputs.push == 'true'
+    #   uses: ad-m/github-push-action@master
+    #   with:
+    #     github_token: ${{ secrets.GITHUB_TOKEN }}
 
     # - name: Install rclone
     #   run: |
