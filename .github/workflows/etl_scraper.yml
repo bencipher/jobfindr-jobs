@@ -29,33 +29,19 @@ jobs:
       run: |
         pip install -r requirements.txt || true
         
-    - name: Set API Keys as Environment Variables
+    
+    - name: Run Scraper Script
       env:
         GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         SUPABASE_URL: ${{ secrets.BATCH_SIZE }}
         SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
         OUTPUT_FILEPATH: ${{ secrets.OUTPUT_FILEPATH }}
         INPUT_FILEPATH: ${{ secrets.INPUT_FILEPATH }}
-      
         RATE_LIMIT: ${{ vars.RATE_LIMIT }}
         TIME_WINDOW: ${{ vars.TIME_WINDOW }}
         BATCH_SIZE: ${{ vars.BATCH_SIZE }}
-      run: |
-        # echo "GROQ_API_KEY: $GROQ_API_KEY"
-        # echo "SUPABASE_KEY: $SUPABASE_KEY"
-        echo "OUTPUT_FILEPATH: $OUTPUT_FILEPATH"
-        echo "RATE_LIMIT: $RATE_LIMIT"
-        echo "Environment variables set."
-
-    - name: Debug Variables
-      run: |
-        # echo "GROQ_API_KEY: $GROQ_API_KEY"
-        # echo "SUPABASE_KEY: $SUPABASE_KEY"
-        echo "OUTPUT_FILEPATH: $OUTPUT_FILEPATH"
-        echo "RATE_LIMIT: $RATE_LIMIT"
-    
-    - name: Run Scraper Script
       run: python etl_stage4_llm.py
+    
 
     - name: Upload Output File to GitHub
       env:
