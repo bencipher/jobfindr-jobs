@@ -50,31 +50,35 @@ jobs:
         FILE_PATH=${{ secrets.OUTPUT_FILEPATH }}
         REPO_NAME="bencipher/jobfindr-jobs"  # Replace with your repo
         BRANCH="main"  # Branch to upload to
-
+    
+        # Encode the file to Base64
+        ENCODED_CONTENT=$(base64 $FILE_PATH)
+    
         # Upload the file to GitHub
-        curl -X PUT -H "Authorization: token $GITHUB_TOKEN" \
-        -H "Accept: application/vnd.github.v3+json" \
-        -d "{\"message\": \"Upload output file\", \"content\": \"$(base64 $FILE_PATH)\", \"branch\": \"$BRANCH\"}" \
-        "https://api.github.com/repos/$REPO_NAME/contents/$(basename $FILE_PATH)"
+        curl -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" \
+          -H "Accept: application/vnd.github.v3+json" \
+          -H "X-GitHub-Api-Version: 2022-11-28" \
+          -d "{\"message\": \"Upload output file\", \"content\": \"$ENCODED_CONTENT\", \"branch\": \"$BRANCH\", \"committer\": {\"name\": \"BCX\", \"email\": \"bencipher@github.com\"}}" \
+          "https://api.github.com/repos/$REPO_NAME/contents/$(basename $FILE_PATH)"
 
-    - name: Commit files
-      id: commit
-      run: |
-        git config --local user.email "action@github.com"
-        git config --local user.name "github-actions"
-        git add --all
-        if [-z "$(git status --porcelain)"]; then
-          echo "::set-output name=push::false"
-        else
-          git commit -m "Add changes based on created files" -a
-          echo "::set-output name=push::true"
-        fi
-      shell: bash
-    - name: Push changes
-      if: steps.commit.outputs.push == 'true'
-      uses: ad-m/github-push-action@master
-      with:
-        github_token: ${{ secrets.GITHUB_TOKEN }}
+    # - name: Commit files
+    #   id: commit
+    #   run: |
+    #     git config --local user.email "action@github.com"
+    #     git config --local user.name "github-actions"
+    #     git add --all
+    #     if [-z "$(git status --porcelain)"]; then
+    #       echo "::set-output name=push::false"
+    #     else
+    #       git commit -m "Add changes based on created files" -a
+    #       echo "::set-output name=push::true"
+    #     fi
+    #   shell: bash
+    # - name: Push changes
+    #   if: steps.commit.outputs.push == 'true'
+    #   uses: ad-m/github-push-action@master
+    #   with:
+    #     github_token: ${{ secrets.GITHUB_TOKEN }}
 
     # - name: Install rclone
     #   run: |
