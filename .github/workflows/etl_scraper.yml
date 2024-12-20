@@ -43,23 +43,23 @@ jobs:
       run: python etl_stage4_llm.py
     
 
-    - name: Upload Output File to GitHub
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Your GitHub token
-      run: |
-        FILE_PATH=${{ secrets.OUTPUT_FILEPATH }}
-        REPO_NAME="bencipher/jobfindr-jobs"  # Replace with your repo
-        BRANCH="main"  # Branch to upload to
+    # - name: Upload Output File to GitHub
+    #   env:
+    #     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Your GitHub token
+    #   run: |
+    #     FILE_PATH=${{ secrets.OUTPUT_FILEPATH }}
+    #     REPO_NAME="bencipher/jobfindr-jobs"  # Replace with your repo
+    #     BRANCH="main"  # Branch to upload to
     
-        # Encode the file to Base64
-        ENCODED_CONTENT=$(base64 $FILE_PATH)
+    #     # Encode the file to Base64
+    #     ENCODED_CONTENT=$(base64 $FILE_PATH)
     
-        # Upload the file to GitHub
-        curl -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" \
-          -H "Accept: application/vnd.github.v3+json" \
-          -H "X-GitHub-Api-Version: 2022-11-28" \
-          -d "{\"message\": \"Upload output file\", \"content\": \"$ENCODED_CONTENT\", \"branch\": \"$BRANCH\", \"committer\": {\"name\": \"BCX\", \"email\": \"bencipher@github.com\"}}" \
-          "https://api.github.com/repos/$REPO_NAME/contents/$(basename $FILE_PATH)"
+    #     # Upload the file to GitHub
+    #     curl -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" \
+    #       -H "Accept: application/vnd.github.v3+json" \
+    #       -H "X-GitHub-Api-Version: 2022-11-28" \
+    #       -d "{\"message\": \"Upload output file\", \"content\": \"$ENCODED_CONTENT\", \"branch\": \"$BRANCH\", \"committer\": {\"name\": \"BCX\", \"email\": \"bencipher@github.com\"}}" \
+    #       "https://api.github.com/repos/$REPO_NAME/contents/$(basename $FILE_PATH)"
 
     # - name: Commit files
     #   id: commit
@@ -80,17 +80,5 @@ jobs:
     #   with:
     #     github_token: ${{ secrets.GITHUB_TOKEN }}
 
-    # - name: Install rclone
-    #   run: |
-    #     curl https://rclone.org/install.sh | sudo bash
 
-    # - name: Configure rclone with Google Drive
-    #   env:
-    #     RCLONE_CONFIG: ${{ secrets.RCLONE_CONFIG }}
-    #   run: |
-    #     mkdir -p ~/.config/rclone
-    #     echo "${RCLONE_CONFIG}" > ~/.config/rclone/rclone.conf
-
-    # - name: Upload Results to Google Drive
-    #   run: |
-    #     rclone copy /content/drive/MyDrive/jobfindr/listing_classified.csv gdrive:/JobFindrResults/ -v
+  
