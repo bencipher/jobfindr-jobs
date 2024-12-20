@@ -157,7 +157,7 @@ def build_db_object(existing_row, response):
         "is_part_time": response.is_part_time,
         "is_contract": response.is_contract,
         "is_internship": response.is_internship,
-        "is_open_to_Nigerians": (
+        "is_open_to_nigerians": (
             response.is_open_to_Nigerians
             if response.is_open_to_Nigerians is not None
             else None
