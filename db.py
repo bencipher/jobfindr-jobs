@@ -14,11 +14,7 @@ def connect_to_supabase():
 def insert_into_supabase(data):
     supabase: Client = connect_to_supabase()
     try:
-        response = supabase.table("scraped_data").insert(data).execute()
-        if response.get("status_code") == 201:
-            print("Row inserted successfully!")
-        else:
-            print(f"Failed to insert row: {response}")
+        supabase.table("scraped_data").insert(data).execute()
     except Exception as e:
-        print(f"Error inserting into Supabase: {e}")
+        print(f"{data.get("link")} insertion failed: {e}")
         raise Exception("Database insertion failed") from e

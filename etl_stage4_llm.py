@@ -38,7 +38,7 @@ prompt = PromptTemplate(
 )
 
 model = prompt | llm | pydantic_parser
-
+failed_insertions = []
 
 class RateLimiter:
     window: int = 0  # Shared class variable
@@ -85,6 +85,7 @@ async def process_job_listing_async(
         insert_into_supabase(build_db_object(row, response))
         return parse_response(row, response)
     except Exception as e:
+        failed_insertions.append(row[7])
         print(f"Error processing row: {e}")
         return [""] * 33
 
@@ -138,6 +139,7 @@ async def main():
             print(f"Writing row: {row}")
             writer.writerow(row)
     print("Finished writing to file")
+    print(f"Failed links \n{failed_insertions}")
 
 
 if __name__ == "__main__":
