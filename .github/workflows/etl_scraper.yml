@@ -28,6 +28,7 @@ jobs:
     - name: Install Dependencies
       run: |
         pip install -r requirements.txt || true
+        
     - name: Set API Keys as Environment Variables
       env:
         GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -39,7 +40,12 @@ jobs:
         RATE_LIMIT: ${{ vars.RATE_LIMIT }}
         TIME_WINDOW: ${{ vars.TIME_WINDOW }}
         BATCH_SIZE: ${{ vars.BATCH_SIZE }}
-      run: echo "Environment variables set."
+      run: |
+        # echo "GROQ_API_KEY: $GROQ_API_KEY"
+        # echo "SUPABASE_KEY: $SUPABASE_KEY"
+        echo "OUTPUT_FILEPATH: $OUTPUT_FILEPATH"
+        echo "RATE_LIMIT: $RATE_LIMIT"
+        echo "Environment variables set."
 
     - name: Debug Variables
       run: |
