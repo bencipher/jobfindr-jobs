@@ -74,6 +74,7 @@ def parse_response(row, response):
 
 def build_db_object(existing_row, response):
     (
+        _,
         source,
         scraped_region,
         vacancy_category,
