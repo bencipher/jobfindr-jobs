@@ -105,10 +105,10 @@ async def main():
     new_header = header + parsed_headers
 
     print("Starting loop")
-    num_rows = 6
-    size = 2
+    # num_rows = 6
+    # size = 2
     results = []
-    # num_rows = len(rows)
+    num_rows = len(rows)
     for i in tqdm(range(0, num_rows, size), total=(num_rows + size - 1) // size):
         print(f"Processing batch {i}/{num_rows}")
         batch = rows[i : i + size]
