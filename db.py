@@ -21,3 +21,4 @@ def insert_into_supabase(data):
             print(f"Failed to insert row: {response}")
     except Exception as e:
         print(f"Error inserting into Supabase: {e}")
+        raise Exception("Database insertion failed") from e

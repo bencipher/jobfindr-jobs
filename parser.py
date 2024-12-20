@@ -88,7 +88,7 @@ def build_db_object(existing_row, response):
         company_url,
         details,
         scraped_timestamp,
-    ) = existing_row[1:14]
+    ) = existing_row[1:15]
     return {
         # Base columns
         "source": source,
