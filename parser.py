@@ -74,7 +74,6 @@ def parse_response(row, response):
 
 def build_db_object(existing_row, response):
     (
-        _,
         source,
         scraped_region,
         vacancy_category,
@@ -89,7 +88,7 @@ def build_db_object(existing_row, response):
         company_url,
         details,
         scraped_timestamp,
-    ) = existing_row[:14]
+    ) = existing_row[1:14]
     return {
         # Base columns
         "source": source,
