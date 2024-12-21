@@ -106,7 +106,7 @@ async def main():
 
     print("Starting loop")
     # num_rows = 6
-    # size = 2
+    size = 2
     results = []
     num_rows = len(rows)
     for i in tqdm(range(0, num_rows, size), total=(num_rows + size - 1) // size):
