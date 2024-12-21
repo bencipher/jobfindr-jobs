@@ -1,5 +1,14 @@
+from enum import Enum
 from typing import List, Optional, Any, Dict
 from pydantic import BaseModel, Field
+
+
+class ExperienceLevel(Enum):
+    INTERN = "Intern"
+    ENTRY = "Entry"
+    MIDDLE = "Middle"
+    SENIOR = "Senior"
+    EXECUTIVE = "Executive"
 
 
 class CompanyContactInformation(BaseModel):
@@ -90,7 +99,7 @@ class JobModel(BaseModel):
         None, description="Deadline for submitting job applications."
     )
     experience_level: Optional[str] = Field(
-        None, description="Required experience level for the job."
+        ExperienceLevel, description="Required experience level for the job."
     )
     education_requirements: Optional[str] = Field(
         None, description="Educational qualifications required for the role."
