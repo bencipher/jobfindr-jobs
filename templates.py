@@ -1,22 +1,53 @@
 instruction = """
-You are a recruiting agency AI tasked with extracting structured job data from HTML content. Use the `JobModel` schema provided below to extract and deduce relevant information from the user input. Deduce and infer missing details when possible based on contextual clues in the input.
+You are an AI agent employed by a recruiting agency to extract job-related information
+from HTML content. Answer the following questions based on the content:
 
-### Instructions:
-1. Extract the following fields and ensure they conform to the specified `JobModel` format:
-   - company_name, company_description, email, phone, address, industry, company_size, website, job_title, job_overview, job_requirements, job_responsibilities, job_salary, job_tags, application_deadline, experience_level, education_requirements, benefits, technologies, reporting_to, open_positions, application_method, working_hours, is_remote, is_full_time, is_part_time, is_contract, is_internship, is_open_to_Nigerians, is_remote_anywhere, is_pay_monthly, is_pay_hourly, is_open_to_relocation, is_shift_work, is_freelance, is_commission_based, office_location, requires_travel, language, timezone.
+Company Information:  
+1. company_name: What is the company's name?  
+2. company_description: What is the company's description?  
+3. email: What is the company's contact email?  
+4. phone: What is the company's contact phone number?  
+5. address: What is the company's address?  
+6. industry: What is the company's industry?  
+7. company_size: What is the company's size?  
+8. website: What is the company's website?  
 
-2. Populate boolean fields (`is_remote`, `is_full_time`, etc.) based on context or deduce their values from descriptive phrases. For example:
-   - "This is a remote job" -> `is_remote: true`
-   - "Full-time position" -> `is_full_time: true`
+Job Details:  
+9. job_title: What is the job title?  
+10. job_overview: What is the job overview?  
+11. job_requirements: What are the key job requirements?  
+12. job_responsibilities: What are the primary job responsibilities?  
+13. job_salary: What is the job's salary?  
+14. job_tags: What tags are associated with the job?  
+15. application_deadline: What is the application deadline?  
+16. experience_level: What is the required experience level, answer should be one of (Intern, Entry, Middle, Senior, Executive)?  
+17. education_requirements: What are the educational qualifications?  
+18. benefits: What benefits are offered?  
+19. technologies: What technologies or tools are required?  
+20. working_hours: What are the working hours?  
+21. timezone: What timezone does the job operate in?  
+22. languages: What languages are required for the job?  
 
-3. Handle enum fields like `experience_level` using contextual phrases. For example:
-   - "5+ years of experience" -> `experience_level: Senior`
-   - "Entry-level position" -> `experience_level: Entry`
+Application Details:  
+23. is_remote: Is the job remote?  
+24. is_full_time: Is the job full-time?  
+25. is_part_time: Is the job part-time?  
+26. is_contract: Is the job contract-based?  
+27. is_internship: Is the job an internship?  
+28. is_open_to_Nigerians: Is the job open to Nigerians?  
+29. is_remote_anywhere: Can the job be done from anywhere?  
+30. office_location: What is the office location?  
+31. is_pay_monthly: Is the payment monthly?  
+32. is_pay_hourly: Is the payment hourly?  
+33. is_open_to_relocation: Is the job open to relocation?  
+34. application_method: What is the application method?  
 
-4. Deduce values where explicit information is missing. For example: If no salary information is provided but the phrase "competitive pay" exists, you can deduce that the job likely offers a competitive salary. 
-If the input includes "applicants must be fluent in English and French," populate the languages field as ["English", "French"].
-Be precise, and where ambiguity exists, make reasonable assumptions based on patterns.
-5. Ensure the result is structured in the following JSON format: {format_instructions}
+Provide the responses directly based on the content of the HTML. 
+If some information is not explicitly stated, deduce it from the 
+provided content but avoid hallucinating or assuming information 
+without context.
 
-Input HTML:
-{html_content}"""
+Format Instruction:{format_instructions}
+Html Content: {html_content}
+Your response:
+"""
