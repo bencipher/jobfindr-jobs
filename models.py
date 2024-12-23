@@ -45,16 +45,19 @@ class JobModel(BaseModel):
     company: Optional[Company] = Field(
         None, description="An instance of Company containing company-related details."
     )
-    job_title: Optional[str] = Field(None, description="The title of the job position.")
+    job_title: str = Field(
+        ..., description="The title of the job position."
+    )  # Required field
     job_overview: Optional[str] = Field(
         None, description="Paragraph summarizing the job overview."
     )
-    job_requirements: Optional[List[str]] = Field(
-        None, description="List of key job requirements or qualifications."
-    )
-    job_responsibilities: Optional[List[str]] = Field(
-        None, description="List of primary responsibilities for the role."
-    )
+    job_requirements: List[str] = Field(
+        ..., description="List of key job requirements or qualifications."
+    )  # Required field
+    job_responsibilities: List[str] = Field(
+        ..., description="List of primary responsibilities for the role."
+    )  # Required field
+
     job_salary: Optional[str] = Field(
         None, description="Salary information, if provided."
     )
@@ -99,7 +102,7 @@ class JobModel(BaseModel):
         None, description="Deadline for submitting job applications."
     )
     experience_level: Optional[ExperienceLevel] = Field(
-        default="Entry",
+        None,
         description="Required experience level for the job.",
         example=["Intern", "Entry", "Middle", "Senior", "Executive"],
     )
