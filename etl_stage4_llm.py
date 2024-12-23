@@ -56,9 +56,27 @@ def get_model(api_key: str, model_name: str):
 
 api_keys = os.environ.get("API_KEY").split(",")
 models_spec = {
-    "gemma-7b-it": {"rpm": 30, "tpd": 500_000, "tokens_used": 0, "last_use": 0},
-    "gemma2-9b-it": {"rpm": 30, "tpd": 500_000, "tokens_used": 0, "last_use": 0},
-    "mixtral-8x7b-32768": {"rpm": 30, "tpd": 500_000, "tokens_used": 0, "last_use": 0},
+    "gemma-7b-it": {
+        "rpm": 30,
+        "tpd": 500_000,
+        "tpm": 15000,
+        "tokens_used": 0,
+        "last_use": 0,
+    },
+    "gemma2-9b-it": {
+        "rpm": 30,
+        "tpd": 500_000,
+        "tpm": 15000,
+        "tokens_used": 0,
+        "last_use": 0,
+    },
+    "mixtral-8x7b-32768": {
+        "rpm": 30,
+        "tpd": 500_000,
+        "tpm": 5000,
+        "tokens_used": 0,
+        "last_use": 0,
+    },
 }
 
 
@@ -69,10 +87,13 @@ def initialize_api_model_hashmap(api_keys, models_spec):
             hashmap[(api_key, model_name)] = {
                 "tokens_used": 0,
                 "last_use": 0,
+                "last_minute_used": 0,
+                "token_used_last_minute": 0,
                 "cycle": 0,
                 "reset_flag": False,
                 "rpm": model_props["rpm"],
                 "tpd": model_props["tpd"],
+                "tpm": model_props["tpm"],
             }
     return hashmap
 
@@ -108,6 +129,8 @@ class RateLimitManager:
             for pair, data in self.api_model_hashmap.items():
                 if now - data["last_use"] >= 24 * 3600:
                     data["tokens_used"] = 0
+                    data["last_minute_used"] = 0
+                    data["token_used_last_minute"] = 0
                     data["reset_flag"] = True
                     data["cycle"] += 1
                 else:
@@ -139,16 +162,23 @@ async def classify_listing(
             pair_data = rate_limiter.api_model_hashmap[(api_key, model_name)]
             tokens_used = count_tokens(html_content)
             response_tokens = 600
-
-            if (
-                pair_data["tokens_used"] + tokens_used + response_tokens
-                >= pair_data["tpd"]
-            ):
+            daily_token_est = pair_data["tokens_used"] + tokens_used + response_tokens
+            last_min_token_est = (
+                pair_data["token_used_last_minute"] + tokens_used + response_tokens
+            )
+            if daily_token_est >= pair_data["tpd"]:
                 logging.warning(
                     f"Token limit exceeded for {api_key} - {model_name}. Rotating pair."
                 )
                 await rate_limiter.rotate_pair()
                 pairs_tried += 1
+                continue
+            elif (
+                last_min_token_est >= pair_data["tpm"]
+                and time() - pair_data["last_minute_used"] >= 60
+            ):
+                sleep(60)
+                pair_data["token_used_last_minute"] = 0
                 continue
             else:
                 all_exhausted = False
