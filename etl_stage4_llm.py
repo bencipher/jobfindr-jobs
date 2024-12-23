@@ -23,6 +23,12 @@ from tenacity import (
 )
 from tiktoken import get_encoding
 from dotenv import load_dotenv
+import logging
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+)
 
 load_dotenv()
 
@@ -119,8 +125,8 @@ def count_tokens(text: str) -> int:
 async def classify_listing(
     html_content: str, semaphore: asyncio.Semaphore, rate_limiter: RateLimitManager
 ) -> JobModel:
+    logging.info("Starting classification for HTML content.")
     pairs_length = len(rate_limiter.keys_models)
-    cycle_start_time = time()
 
     while True:
         await rate_limiter.check_reset()
@@ -137,7 +143,7 @@ async def classify_listing(
                 pair_data["tokens_used"] + tokens_used + response_tokens
                 >= pair_data["tpd"]
             ):
-                print(
+                logging.warning(
                     f"Token limit exceeded for {api_key} - {model_name}. Rotating pair."
                 )
                 await rate_limiter.rotate_pair()
@@ -152,16 +158,24 @@ async def classify_listing(
             async with semaphore:
                 try:
                     response = await model.ainvoke({"html_content": html_content})
+                    logging.info("Classification successful.")
                     if not response or not isinstance(response, JobModel):
                         raise ValueError("Invalid or incomplete response from the LLM.")
                 except Exception as e:
+                    logging.error(f"Error during classification: {e}")
                     if "rate_limit_exceeded" in str(e):
                         retry_after = extract_retry_time(str(e))
-                        print(
+                        logging.info(
                             f"Rate limit exceeded. Retrying after {retry_after} seconds."
                         )
                         await asyncio.sleep(retry_after)
                         continue
+                    elif "Limit 500000" in str(e):
+                        logging.error(
+                            f"Rate limit exceeded for the day for {model_name}"
+                        )
+                        pair_data["tpd"] = 500_000
+                        raise
                     else:
                         raise
 
@@ -180,12 +194,11 @@ async def classify_listing(
 
             time_to_wait = earliest_reset_time - current_time
             if time_to_wait > 0:
-                print(
+                logging.info(
                     f"All pairs exhausted. Waiting for {timedelta(seconds=time_to_wait)} until the earliest reset."
                 )
                 sleep(time_to_wait)
             else:
-                # In case the earliest reset time has already passed, proceed to check reset flags
                 await rate_limiter.check_reset()
 
 
@@ -193,11 +206,14 @@ def extract_retry_time(error_message: str) -> int:
     try:
         import re
 
-        match = re.search(r"try again in (\d+)m(\d+\.\d+)s", error_message)
+        match = re.search(
+            r"try again in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+\.\d+)s)", error_message
+        )
         if match:
-            minutes = int(match.group(1))
-            seconds = float(match.group(2))
-            return int(minutes * 60 + seconds)
+            hours = int(match.group(1)) if match.group(1) else 0
+            minutes = int(match.group(2)) if match.group(2) else 0
+            seconds = float(match.group(3)) if match.group(3) else 0.0
+            return int(hours * 3600 + minutes * 60 + seconds)
         return 60  # Default retry time
     except Exception as e:
         print(f"Failed to extract retry time: {e}")

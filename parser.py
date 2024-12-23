@@ -1,5 +1,8 @@
+import logging
+
 def parse_response(row, response):
-    return row + [
+    logging.info("Parsing response.")
+    parsed_data = row + [
         response.company.name if response.company else None,
         response.company.description if response.company else None,
         (
@@ -62,7 +65,7 @@ def parse_response(row, response):
             else None
         ),
         response.application_deadline,
-        response.experience_level,
+        response.experience_level.value if response.experience_level else None,
         response.education_requirements,
         ",".join(response.benefits) if response.benefits else None,
         ",".join(response.technologies) if response.technologies else None,
@@ -70,6 +73,8 @@ def parse_response(row, response):
         response.timezone,
         ",".join(response.languages) if response.languages else None,
     ]
+    logging.debug(f"Parsed data: {parsed_data}")
+    return parsed_data
 
 
 def build_db_object(existing_row, response):
@@ -176,7 +181,9 @@ def build_db_object(existing_row, response):
             else None
         ),
         "application_deadline": response.application_deadline,
-        "experience_level": response.experience_level,
+        "experience_level": (
+            response.experience_level.value if response.experience_level else None
+        ),
         "education_requirements": response.education_requirements,
         "benefits": ",".join(response.benefits) if response.benefits else None,
         "technologies": (
