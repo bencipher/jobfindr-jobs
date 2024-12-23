@@ -156,27 +156,33 @@ async def classify_listing(
             pair_data = rate_limiter.api_model_hashmap[(api_key, model_name)]
             tokens_used = count_tokens(html_content)
             response_tokens = 600
-            daily_token_est = pair_data["tokens_used"] + tokens_used + response_tokens
-            last_min_token_est = (
-                pair_data["token_used_last_minute"] + tokens_used + response_tokens
-            )
-            if daily_token_est >= pair_data["tpd"]:
-                logging.warning(
-                    f"Token limit exceeded for {api_key} - {model_name}. Rotating pair."
+
+            async with rate_limiter.lock:  # Locking the critical section
+                last_min_token_est = (
+                    pair_data["token_used_last_minute"] + tokens_used + response_tokens
                 )
-                await rate_limiter.rotate_pair()
-                pairs_tried += 1
-                continue
-            elif (
-                last_min_token_est >= pair_data["tpm"]
-                and time() - pair_data["last_minute_used"] >= 60
-            ):
-                sleep(60)
-                pair_data["token_used_last_minute"] = 0
-                continue
-            else:
-                all_exhausted = False
-                break
+                daily_token_est = (
+                    pair_data["tokens_used"] + tokens_used + response_tokens
+                )
+
+                if daily_token_est >= pair_data["tpd"]:
+                    logging.warning(
+                        f"Token limit exceeded for {api_key} - {model_name}. Rotating pair."
+                    )
+                    await rate_limiter.rotate_pair()
+                    pairs_tried += 1
+                    continue
+
+                elif (
+                    last_min_token_est >= pair_data["tpm"]
+                    and time() - pair_data["last_minute_used"] >= 60
+                ):
+                    await asyncio.sleep(60)  # Use await for async sleep
+                    pair_data["token_used_last_minute"] = 0
+                    continue
+                else:
+                    all_exhausted = False
+                    break
 
         if not all_exhausted:
             model = get_model(api_key, model_name)
