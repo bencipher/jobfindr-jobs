@@ -17,6 +17,9 @@ bs4 = "^0.0.2"
 tiktoken = "^0.8.0"
 
 
+[tool.poetry.group.dev.dependencies]
+python-dotenv = "^1.0.1"
+
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"

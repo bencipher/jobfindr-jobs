@@ -22,7 +22,9 @@ from tenacity import (
     retry_if_exception_type,
 )
 from tiktoken import get_encoding
+from dotenv import load_dotenv
 
+load_dotenv()
 
 def get_model(api_key: str, model_name: str):
     llm = ChatGroq(
