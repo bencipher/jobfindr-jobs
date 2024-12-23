@@ -1,0 +1,22 @@
+[tool.poetry]
+name = "jobfindr-etl"
+version = "0.1.0"
+description = "Job scripts for batch processing"
+authors = ["bcx <femolak@gmail.com>"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.12"
+langchain = "^0.3.13"
+langchain-groq = "^0.2.2"
+tenacity = "^9.0.0"
+pydantic = "^2.10.4"
+supabase = "^2.10.0"
+tqdm = "^4.67.1"
+bs4 = "^0.0.2"
+tiktoken = "^0.8.0"
+
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
