@@ -33,6 +33,7 @@ logging.basicConfig(
 
 load_dotenv()
 
+
 def get_model(api_key: str, model_name: str):
     llm = ChatGroq(
         temperature=0,
@@ -56,13 +57,6 @@ def get_model(api_key: str, model_name: str):
 
 api_keys = os.environ.get("API_KEY").split(",")
 models_spec = {
-    "gemma-7b-it": {
-        "rpm": 30,
-        "tpd": 500_000,
-        "tpm": 15000,
-        "tokens_used": 0,
-        "last_use": 0,
-    },
     "gemma2-9b-it": {
         "rpm": 30,
         "tpd": 500_000,
