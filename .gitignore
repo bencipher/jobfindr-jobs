@@ -1,2 +1,6 @@
 .env
 .vscode/settings.json
+__pycache__/db.cpython-312.pyc
+__pycache__/models.cpython-312.pyc
+__pycache__/parser.cpython-312.pyc
+__pycache__/templates.cpython-312.pyc
