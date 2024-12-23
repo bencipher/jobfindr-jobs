@@ -33,6 +33,7 @@ jobs:
     - name: Run Scraper Script
       env:
         GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        API_KEY: ${{ secrets.API_KEY }}
         SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
         OUTPUT_FILEPATH: ${{ secrets.OUTPUT_FILEPATH }}
