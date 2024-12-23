@@ -5,3 +5,4 @@ pydantic
 supabase
 tqdm
 bs4
+tqdm
