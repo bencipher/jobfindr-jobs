@@ -259,6 +259,7 @@ def extract_retry_time(error_message: str) -> int:
 async def process_job_listing_async(
     row: List[str], rate_limiter: RateLimitManager, semaphore: Semaphore
 ) -> List[str]:
+    logging.info(f"Processing job listing with ID: {row[0]}")
     html_content = row[13]
     try:
         response = await classify_listing(html_content, semaphore, rate_limiter)
