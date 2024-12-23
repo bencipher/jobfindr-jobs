@@ -1,4 +1,5 @@
 import asyncio
+import random
 from time import time, sleep
 from datetime import timedelta
 from typing import List
@@ -55,9 +56,9 @@ def get_model(api_key: str, model_name: str):
 
 api_keys = os.environ.get("API_KEY").split(",")
 models_spec = {
-    "mixtral-8x7b-32768": {"rpm": 30, "tpd": 500_000, "tokens_used": 0, "last_use": 0},
     "gemma-7b-it": {"rpm": 30, "tpd": 500_000, "tokens_used": 0, "last_use": 0},
     "gemma2-9b-it": {"rpm": 30, "tpd": 500_000, "tokens_used": 0, "last_use": 0},
+    "mixtral-8x7b-32768": {"rpm": 30, "tpd": 500_000, "tokens_used": 0, "last_use": 0},
 }
 
 
@@ -159,6 +160,11 @@ async def classify_listing(
                 try:
                     response = await model.ainvoke({"html_content": html_content})
                     logging.info("Classification successful.")
+                    delay_duration = random.randint(2, 5)
+                    logging.info(
+                        f"Introducing a random delay of {delay_duration} seconds."
+                    )
+                    await asyncio.sleep(delay_duration)
                     if not response or not isinstance(response, JobModel):
                         raise ValueError("Invalid or incomplete response from the LLM.")
                 except Exception as e:
