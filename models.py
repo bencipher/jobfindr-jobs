@@ -99,7 +99,7 @@ class JobModel(BaseModel):
         None, description="Deadline for submitting job applications."
     )
     experience_level: Optional[ExperienceLevel] = Field(
-        None,
+        default="Entry",
         description="Required experience level for the job.",
         example=["Intern", "Entry", "Middle", "Senior", "Executive"],
     )
