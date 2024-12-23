@@ -45,15 +45,15 @@ class JobModel(BaseModel):
     company: Optional[Company] = Field(
         None, description="An instance of Company containing company-related details."
     )
-    job_title: str = Field(..., description="The title of the job position.")
-    job_overview: str = Field(
-        ..., description="paragraph summarizing the job overview."
+    job_title: Optional[str] = Field(None, description="The title of the job position.")
+    job_overview: Optional[str] = Field(
+        None, description="Paragraph summarizing the job overview."
     )
-    job_requirements: List[str] = Field(
-        ..., description="List of key job requirements or qualifications."
+    job_requirements: Optional[List[str]] = Field(
+        None, description="List of key job requirements or qualifications."
     )
-    job_responsibilities: List[str] = Field(
-        ..., description="List of primary responsibilities for the role."
+    job_responsibilities: Optional[List[str]] = Field(
+        None, description="List of primary responsibilities for the role."
     )
     job_salary: Optional[str] = Field(
         None, description="Salary information, if provided."
@@ -62,26 +62,26 @@ class JobModel(BaseModel):
         None,
         description="List of tags related to the job (e.g., 'Engineering', 'Remote').",
     )
-    is_remote: bool = Field(
-        False, description="Boolean indicating if the job is remote."
+    is_remote: Optional[bool] = Field(
+        None, description="Boolean indicating if the job is remote."
     )
-    is_full_time: bool = Field(
-        False, description="Boolean indicating if the job is full-time."
+    is_full_time: Optional[bool] = Field(
+        None, description="Boolean indicating if the job is full-time."
     )
-    is_part_time: bool = Field(
-        False, description="Boolean indicating if the job is part-time."
+    is_part_time: Optional[bool] = Field(
+        None, description="Boolean indicating if the job is part-time."
     )
-    is_contract: bool = Field(
-        False, description="Boolean indicating if the job is a contract role."
+    is_contract: Optional[bool] = Field(
+        None, description="Boolean indicating if the job is a contract role."
     )
-    is_internship: bool = Field(
-        False, description="Boolean indicating if the job is an internship."
+    is_internship: Optional[bool] = Field(
+        None, description="Boolean indicating if the job is an internship."
     )
     is_open_to_Nigerians: Optional[bool] = Field(
         None, description="Boolean indicating if Nigerians can apply."
     )
-    is_remote_anywhere: bool = Field(
-        ..., description="Boolean indicating if the job can be done from anywhere."
+    is_remote_anywhere: Optional[bool] = Field(
+        None, description="Boolean indicating if the job can be done from anywhere."
     )
     office_location: Optional[str] = Field(
         None, description="Physical location of the office, if applicable."
