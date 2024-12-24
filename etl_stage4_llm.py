@@ -6,7 +6,6 @@ from typing import List
 import csv
 import os
 from tqdm import tqdm
-from asyncio import Semaphore
 from db import insert_into_supabase
 from models import JobModel
 from parser import build_db_object, parse_response, parsed_headers
@@ -33,109 +32,73 @@ logging.basicConfig(
 
 load_dotenv()
 
+API_KEY = os.environ.get("API_KEY")
+MODEL_NAME = os.environ.get("MODEL_NAME")
 
-def get_model(api_key: str, model_name: str):
-    llm = ChatGroq(
-        temperature=0,
-        model_name=model_name,
-        api_key=api_key,
-    )
+llm = ChatGroq(
+    temperature=0,
+    model_name=MODEL_NAME,
+    api_key=API_KEY,
+)
 
-    pydantic_parser = PydanticOutputParser(pydantic_object=JobModel)
+pydantic_parser = PydanticOutputParser(pydantic_object=JobModel)
 
-    prompt = PromptTemplate(
-        input_variables=["html_content"],
-        template=instruction,
-        partial_variables={
-            "format_instructions": pydantic_parser.get_format_instructions()
-        },
-    )
-
-    model = prompt | llm | pydantic_parser
-    return model
-
-
-api_keys = os.environ.get("API_KEY").split(",")
-models_spec = {
-    "gemma2-9b-it": {
-        "rpm": 30,
-        "tpd": 500_000,
-        "tpm": 15000,
-        "tokens_used": 0,
-        "last_use": 0,
+prompt = PromptTemplate(
+    input_variables=["html_content"],
+    template=instruction,
+    partial_variables={
+        "format_instructions": pydantic_parser.get_format_instructions()
     },
-    "llama3-8b-": {
-        "rpm": 30,
-        "tpd": 500_000,
-        "tpm": 15000,
-        "tokens_used": 0,
-        "last_use": 0,
-    },
-    "mixtral-8x7b-32768": {
-        "rpm": 30,
-        "tpd": 500_000,
-        "tpm": 5000,
-        "tokens_used": 0,
-        "last_use": 0,
-    },
-}
+)
 
-
-def initialize_api_model_hashmap(api_keys, models_spec):
-    hashmap = {}
-    for api_key in api_keys:
-        for model_name, model_props in models_spec.items():
-            hashmap[(api_key, model_name)] = {
-                "tokens_used": 0,
-                "last_use": 0,
-                "last_minute_used": 0,
-                "token_used_last_minute": 0,
-                "cycle": 0,
-                "reset_flag": False,
-                "rpm": model_props["rpm"],
-                "tpd": model_props["tpd"],
-                "tpm": model_props["tpm"],
-            }
-    return hashmap
-
+model = prompt | llm | pydantic_parser
 
 tokenizer = get_encoding("cl100k_base")
-api_model_hashmap = initialize_api_model_hashmap(api_keys, models_spec)
-
 
 class RateLimitManager:
-    def __init__(self, api_model_hashmap):
-        self.api_model_hashmap = api_model_hashmap
-        self.keys_models = list(api_model_hashmap.keys())
-        self.current_idx = 0
+
+    def __init__(self, tpm, tpd):
+        self.tokens_used = 0
+        self.last_use = time()
+        self.tokens_used_last_minute = 0
+        self.last_minute_used = time()
+        self.tpm = tpm
+        self.tpd = tpd
         self.lock = asyncio.Lock()
 
-    async def get_current_pair(self):
+    async def update_token_usage(self, tokens):
         async with self.lock:
-            return self.keys_models[self.current_idx]
-
-    async def rotate_pair(self):
-        async with self.lock:
-            self.current_idx = (self.current_idx + 1) % len(self.keys_models)
-
-    async def update_token_usage(self, api_key, model_name, tokens):
-        async with self.lock:
-            pair = (api_key, model_name)
-            self.api_model_hashmap[pair]["tokens_used"] += tokens
-            self.api_model_hashmap[pair]["last_use"] = time()
+            now = time()
+            self.tokens_used += tokens
+            self.tokens_used_last_minute += tokens
+            self.last_use = now
+            self.last_minute_used = now
 
     async def check_reset(self):
-        now = time()
         async with self.lock:
-            for pair, data in self.api_model_hashmap.items():
-                if now - data["last_use"] >= 24 * 3600:
-                    data["tokens_used"] = 0
-                    data["last_minute_used"] = 0
-                    data["token_used_last_minute"] = 0
-                    data["reset_flag"] = True
-                    data["cycle"] += 1
-                else:
-                    data["reset_flag"] = False
+            now = time()
+            if now - self.last_use >= 24 * 3600:
+                self.tokens_used = 0
+                self.tokens_used_last_minute = 0
+
+    async def can_process(self, tokens):
+        async with self.lock:
+            now = time()
+            await self.check_reset()
+            if self.tokens_used + tokens >= self.tpd:
+                logging.warning("Daily token limit exceeded. Waiting for 24 hours.")
+                sleep_time = 24 * 3600 - (now - self.last_use)
+                logging.info(
+                    f"Waiting for {timedelta(seconds=sleep_time)} until the next day."
+                )
+                await asyncio.sleep(sleep_time)
+                return False
+            if self.tokens_used_last_minute + tokens >= self.tpm:
+                logging.warning("Minute token limit exceeded. Waiting for 60 seconds.")
+                await asyncio.sleep(60)
+                self.tokens_used_last_minute = 0
+                return False
+            return True
 
 
 def count_tokens(text: str) -> int:
@@ -148,101 +111,39 @@ def count_tokens(text: str) -> int:
     wait=wait_chain(wait_fixed(80), wait_random_exponential(multiplier=1, max=60)),
 )
 async def classify_listing(
-    html_content: str, semaphore: asyncio.Semaphore, rate_limiter: RateLimitManager
+    html_content: str, rate_limiter: RateLimitManager
 ) -> JobModel:
     logging.info("Starting classification for HTML content.")
-    pairs_length = len(rate_limiter.keys_models)
+    tokens_used = count_tokens(html_content)
+    response_tokens = 600
 
-    while True:
-        await rate_limiter.check_reset()
-        all_exhausted = True
-        pairs_tried = 0
+    while not await rate_limiter.can_process(tokens_used + response_tokens):
+        logging.warning("Waiting for available tokens.")
+        await asyncio.sleep(10)
 
-        while pairs_tried < pairs_length:
-            api_key, model_name = await rate_limiter.get_current_pair()
-            pair_data = rate_limiter.api_model_hashmap[(api_key, model_name)]
-            tokens_used = count_tokens(html_content)
-            response_tokens = 600
-
-            async with rate_limiter.lock:  # Locking the critical section
-                last_min_token_est = (
-                    pair_data["token_used_last_minute"] + tokens_used + response_tokens
-                )
-                daily_token_est = (
-                    pair_data["tokens_used"] + tokens_used + response_tokens
-                )
-
-                if daily_token_est >= pair_data["tpd"]:
-                    logging.warning(
-                        f"Token limit exceeded for {api_key} - {model_name}. Rotating pair."
-                    )
-                    await rate_limiter.rotate_pair()
-                    pairs_tried += 1
-                    continue
-
-                elif (
-                    last_min_token_est >= pair_data["tpm"]
-                    and time() - pair_data["last_minute_used"] >= 60
-                ):
-                    await asyncio.sleep(60)  # Use await for async sleep
-                    pair_data["token_used_last_minute"] = 0
-                    continue
-                else:
-                    all_exhausted = False
-                    break
-
-        if not all_exhausted:
-            model = get_model(api_key, model_name)
-            async with semaphore:
-                try:
-                    response = await model.ainvoke({"html_content": html_content})
-                    logging.info("Classification successful.")
-                    delay_duration = random.randint(2, 5)
-                    logging.info(
-                        f"Introducing a random delay of {delay_duration} seconds."
-                    )
-                    await asyncio.sleep(delay_duration)
-                    if not response or not isinstance(response, JobModel):
-                        raise ValueError("Invalid or incomplete response from the LLM.")
-                except Exception as e:
-                    logging.error(f"Error during classification: {e}")
-                    if "rate_limit_exceeded" in str(e):
-                        retry_after = extract_retry_time(str(e))
-                        logging.info(
-                            f"Rate limit exceeded. Retrying after {retry_after} seconds."
-                        )
-                        await asyncio.sleep(retry_after)
-                        continue
-                    elif "Limit 500000" in str(e):
-                        logging.error(
-                            f"Rate limit exceeded for the day for {model_name}"
-                        )
-                        pair_data["tpd"] = 500_000
-                        raise
-                    else:
-                        raise
-
-            await rate_limiter.update_token_usage(
-                api_key, model_name, tokens_used + response_tokens
-            )
-            return response
+    try:
+        response = await model.ainvoke({"html_content": html_content})
+        logging.info("Classification successful.")
+        delay_duration = random.randint(2, 5)
+        logging.info(f"Introducing a random delay of {delay_duration} seconds.")
+        await asyncio.sleep(delay_duration)
+        if not response or not isinstance(response, JobModel):
+            raise ValueError("Invalid or incomplete response from the LLM.")
+    except Exception as e:
+        logging.error(f"Error during classification: {e}")
+        if "rate_limit_exceeded" in str(e):
+            retry_after = extract_retry_time(str(e))
+            logging.info(f"Rate limit exceeded. Retrying after {retry_after} seconds.")
+            await asyncio.sleep(retry_after)
+            raise
+        elif "Limit 500000" in str(e):
+            logging.error(f"Rate limit exceeded for the day for {MODEL_NAME}")
+            raise
         else:
-            # All pairs are exhausted; wait for the earliest reset time
-            earliest_reset_time = float("inf")
-            current_time = time()
-            for pair, data in rate_limiter.api_model_hashmap.items():
-                reset_time = data["last_use"] + 24 * 3600
-                if reset_time < earliest_reset_time:
-                    earliest_reset_time = reset_time
+            raise
 
-            time_to_wait = earliest_reset_time - current_time
-            if time_to_wait > 0:
-                logging.info(
-                    f"All pairs exhausted. Waiting for {timedelta(seconds=time_to_wait)} until the earliest reset."
-                )
-                sleep(time_to_wait)
-            else:
-                await rate_limiter.check_reset()
+    await rate_limiter.update_token_usage(tokens_used + response_tokens)
+    return response
 
 
 def extract_retry_time(error_message: str) -> int:
@@ -264,12 +165,12 @@ def extract_retry_time(error_message: str) -> int:
 
 
 async def process_job_listing_async(
-    row: List[str], rate_limiter: RateLimitManager, semaphore: Semaphore
+    row: List[str], rate_limiter: RateLimitManager
 ) -> List[str]:
     logging.info(f"Processing job listing with ID: {row[0]}")
     html_content = row[13]
     try:
-        response = await classify_listing(html_content, semaphore, rate_limiter)
+        response = await classify_listing(html_content, rate_limiter)
         if not response or not isinstance(response, JobModel):
             raise ValueError("Invalid or incomplete response from the LLM.")
         insert_into_supabase(build_db_object(row, response))
@@ -279,8 +180,19 @@ async def process_job_listing_async(
         return [""] * 33
 
 
+async def process_batch(batch: List[List[str]], rate_limiter: RateLimitManager):
+    tasks = [
+        asyncio.create_task(process_job_listing_async(row, rate_limiter))
+        for row in batch
+    ]
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    return results
+
+
 async def main():
-    rate_limiter = RateLimitManager(api_model_hashmap)
+    tpm = 15000  # Tokens per minute
+    tpd = 500000  # Tokens per day
+    rate_limiter = RateLimitManager(tpm, tpd)
     output_file_path = os.environ.get("OUTPUT_FILEPATH")
     input_file_path = os.environ.get("INPUT_FILEPATH")
     with open(input_file_path, "r", encoding="utf-8") as infile:
@@ -289,25 +201,18 @@ async def main():
         rows = list(reader)
     new_header = header + parsed_headers
 
-    size = int(os.environ.get("BATCH_SIZE"))
-    limit = int(os.environ.get("RATE_LIMIT"))
-    results = []
+    batch_size = 5  # Adjust batch size as needed (5 to 7)
     num_rows = len(rows)
+    results = []
 
-    for i in tqdm(range(0, num_rows, size), total=(num_rows + size - 1) // size):
-        batch = rows[i : i + size]
-        semaphore = Semaphore(limit)
-        tasks = [
-            asyncio.create_task(process_job_listing_async(row, rate_limiter, semaphore))
-            for row in batch
-        ]
-        try:
-            response = await asyncio.gather(*tasks, return_exceptions=True)
-            results += response
-        except Exception as e:
-            print(f"Error processing batch {i}/{num_rows}: {e}")
-            continue
-        print(f"Finished processing batch {i}/{num_rows}")
+    for i in tqdm(
+        range(0, num_rows, batch_size), total=(num_rows + batch_size - 1) // batch_size
+    ):
+        batch = rows[i : i + batch_size]
+        batch_results = await process_batch(batch, rate_limiter)
+        results.extend(batch_results)
+        logging.info(f"Finished processing batch {i}/{num_rows}")
+        await asyncio.sleep(60)  # Wait for 1 minute before processing the next batch
 
     with open(output_file_path, "a", newline="", encoding="utf-8") as outfile:
         writer = csv.writer(outfile)
@@ -316,7 +221,6 @@ async def main():
             writer.writerow(new_header)
         writer.writerows(results)
     print("Finished writing to file")
-
 
 if __name__ == "__main__":
     asyncio.run(main())
