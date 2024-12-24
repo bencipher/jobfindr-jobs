@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import List
 import csv
 import os
+from pydantic import ValidationError
 from tqdm import tqdm
 from db import insert_into_supabase
 from models import JobModel
@@ -107,7 +108,7 @@ def count_tokens(text: str) -> int:
 
 @retry(
     retry=retry_if_exception_type(Exception),
-    stop=stop_after_attempt(5),
+    stop=stop_after_attempt(3),
     wait=wait_chain(wait_fixed(80), wait_random_exponential(multiplier=1, max=60)),
 )
 async def classify_listing(
@@ -129,6 +130,9 @@ async def classify_listing(
         await asyncio.sleep(delay_duration)
         if not response or not isinstance(response, JobModel):
             raise ValueError("Invalid or incomplete response from the LLM.")
+    except ValidationError as ve:
+        logging.error(f"Pydantic validation error: {ve.errors()}")
+        raise ValueError("Invalid or incomplete response from the LLM.") from ve
     except Exception as e:
         logging.error(f"Error during classification: {e}")
         if "rate_limit_exceeded" in str(e):
