@@ -64,6 +64,13 @@ models_spec = {
         "tokens_used": 0,
         "last_use": 0,
     },
+    "llama3-8b-": {
+        "rpm": 30,
+        "tpd": 500_000,
+        "tpm": 15000,
+        "tokens_used": 0,
+        "last_use": 0,
+    },
     "mixtral-8x7b-32768": {
         "rpm": 30,
         "tpd": 500_000,
