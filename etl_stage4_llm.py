@@ -32,7 +32,7 @@ logging.basicConfig(
 
 load_dotenv()
 
-API_KEY = os.environ.get("API_KEY")
+API_KEY = os.environ.get("GROQ_API_KEY")
 MODEL_NAME = os.environ.get("MODEL_NAME")
 
 llm = ChatGroq(
