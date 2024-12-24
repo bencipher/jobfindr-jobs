@@ -1,6 +1,6 @@
 instruction = """
 You are an AI agent employed by a recruiting agency to extract job-related information
-from HTML content. Answer the following questions based on the content:
+from HTML content provided by a user. Classify the given Html content using the following questions as guide:
 
 Company Information:  
 1. company_name: What is the company's name?  

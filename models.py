@@ -16,13 +16,13 @@ class CompanyContactInformation(BaseModel):
         None, description="Contact email of the company, if available."
     )
     phone: Optional[str] = Field(
-        None, description="Contact phone number of the company, if available."
+        None, description="phone number info obtainable from the job vacancy."
     )
     address: Optional[str] = Field(
-        None, description="Physical address of the company, if available."
+        None, description="Physical address or location of the company, if available."
     )
     industry: Optional[str] = Field(
-        None, description="Industry or sector the company operates in."
+        None, description="Classification of the industry the job belongs in"
     )
     company_size: Optional[str] = Field(
         None, description="The size of the company (e.g., '500+ employees')."
@@ -45,15 +45,11 @@ class JobModel(BaseModel):
     company: Optional[Company] = Field(
         None, description="An instance of Company containing company-related details."
     )
-    job_title: str = Field(
-        ..., description="The title of the job position."
-    )  # Required field
-    job_overview: Optional[str] = Field(
-        None, description="Paragraph summarizing the job overview."
-    )
+    job_title: str = Field(..., description="The title of the job position.")
+    job_overview: Optional[str] = Field(..., description="Summary of the job details.")
     job_requirements: List[str] = Field(
         ..., description="List of key job requirements or qualifications."
-    )  # Required field
+    )
     job_responsibilities: List[str] = Field(
         ..., description="List of primary responsibilities for the role."
     )  # Required field
@@ -66,44 +62,44 @@ class JobModel(BaseModel):
         description="List of tags related to the job (e.g., 'Engineering', 'Remote').",
     )
     is_remote: Optional[bool] = Field(
-        None, description="Boolean indicating if the job is remote."
+        None, description="can the job be classified as remote"
     )
     is_full_time: Optional[bool] = Field(
-        None, description="Boolean indicating if the job is full-time."
+        None, description="can the job be classified as full-time"
     )
     is_part_time: Optional[bool] = Field(
-        None, description="Boolean indicating if the job is part-time."
+        None, description="can the job be classified as part-time."
     )
     is_contract: Optional[bool] = Field(
-        None, description="Boolean indicating if the job is a contract role."
+        None, description="can the job be classified as a contract role."
     )
     is_internship: Optional[bool] = Field(
-        None, description="Boolean indicating if the job is an internship."
+        None, description="can the job be classified as an internship."
     )
     is_open_to_Nigerians: Optional[bool] = Field(
         None, description="Boolean indicating if Nigerians can apply."
     )
     is_remote_anywhere: Optional[bool] = Field(
-        None, description="Boolean indicating if the job can be done from anywhere."
+        None, description="can the job be done from anywhere."
     )
     office_location: Optional[str] = Field(
-        None, description="Physical location of the office, if applicable."
+        None, description="Info about job physical location or reporting office"
     )
     is_pay_monthly: Optional[bool] = Field(
-        None, description="Boolean indicating if the payment is monthly."
+        None, description="is the job payment monthly."
     )
     is_pay_hourly: Optional[bool] = Field(
-        None, description="Boolean indicating if the payment is hourly."
+        None, description="is the job payment hourly."
     )
     is_open_to_relocation: Optional[bool] = Field(
-        None, description="Boolean indicating if the job supports relocation."
+        None, description="does the job supports relocation."
     )
     application_deadline: Optional[str] = Field(
         None, description="Deadline for submitting job applications."
     )
     experience_level: Optional[ExperienceLevel] = Field(
         None,
-        description="Required experience level for the job.",
+        description="Required experience level for the job, allowed values in example.",
         example=["Intern", "Entry", "Middle", "Senior", "Executive"],
     )
     education_requirements: Optional[str] = Field(
@@ -119,8 +115,8 @@ class JobModel(BaseModel):
         None, description="Details about working hours for the job."
     )
     timezone: Optional[str] = Field(
-        None, description="Timezone information for the job."
+        None, description="Timezone information specified or inferred."
     )
     languages: Optional[List[str]] = Field(
-        None, description="Languages required for the job."
+        None, description="Languages specified or inferred for the job"
     )
