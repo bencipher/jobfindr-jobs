@@ -204,9 +204,10 @@ async def main():
     batch_size = 5  # Adjust batch size as needed (5 to 7)
     num_rows = len(rows)
     results = []
-
+    START_ROW = int(os.environ.get("START_ROW"))
     for i in tqdm(
-        range(0, num_rows, batch_size), total=(num_rows + batch_size - 1) // batch_size
+        range(START_ROW, num_rows, batch_size),
+        total=(num_rows + batch_size - 1) // batch_size,
     ):
         batch = rows[i : i + batch_size]
         batch_results = await process_batch(batch, rate_limiter)

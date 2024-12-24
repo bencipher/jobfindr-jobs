@@ -41,6 +41,8 @@ jobs:
         RATE_LIMIT: ${{ vars.RATE_LIMIT }}
         TIME_WINDOW: ${{ vars.TIME_WINDOW }}
         BATCH_SIZE: ${{ vars.BATCH_SIZE }}
+        MODEL_NAME: ${{ vars.MODEL_NAME }}
+        START_ROW: ${{ vars.START_ROW }}
       run: python etl_stage4_llm.py
     
 
