@@ -9,6 +9,8 @@ class ExperienceLevel(Enum):
     MIDDLE = "Middle"
     SENIOR = "Senior"
     EXECUTIVE = "Executive"
+    EARLY_CAREER = "Early Career"
+    OTHER = "Other"
 
 
 class CompanyContactInformation(BaseModel):
@@ -46,7 +48,7 @@ class JobModel(BaseModel):
         None, description="An instance of Company containing company-related details."
     )
     job_title: str = Field(..., description="The title of the job position.")
-    job_overview: Optional[str] = Field(..., description="Summary of the job details.")
+    job_overview: Optional[str] = Field(None, description="Summary of the job details.")
     job_requirements: List[str] = Field(
         ..., description="List of key job requirements or qualifications."
     )
