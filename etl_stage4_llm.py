@@ -60,6 +60,12 @@ prompt = PromptTemplate(
 model = prompt | llm | pydantic_parser
 
 tokenizer = get_encoding("cl100k_base")
+
+
+def count_tokens(text: str) -> int:
+    return len(tokenizer.encode(text))
+
+
 logging.basicConfig(
     level=logging.DEBUG,  # Changed to DEBUG for more detailed logs
     format="%(asctime)s - %(levelname)s - %(message)s",
@@ -173,7 +179,6 @@ async def process_chunk(chunk: List[List[str]], rate_limiter: RateLimitManager):
     logging.debug(f"Chunk processing results: {results}")
     return results
 
-
 async def process_batch(batch):
     logging.debug("Processing a batch of data.")
     rate_limiter = RateLimitManager(tpm=2000, tpd=50000)  # Example limits
@@ -183,8 +188,6 @@ async def process_batch(batch):
             logging.debug(f"Results for chunk: {results}")
         except Exception as e:
             logging.error(f"Error processing chunk: {e}")
-
-
 async def main():
     tpm = 15000  # Tokens per minute
     tpd = 500000  # Tokens per day
