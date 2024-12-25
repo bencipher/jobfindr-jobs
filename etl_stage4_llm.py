@@ -60,10 +60,17 @@ prompt = PromptTemplate(
 model = prompt | llm | pydantic_parser
 
 tokenizer = get_encoding("cl100k_base")
+logging.basicConfig(
+    level=logging.DEBUG,  # Changed to DEBUG for more detailed logs
+    format="%(asctime)s - %(levelname)s - %(message)s",
+)
+
+# Example debug logging added throughout the script
 
 class RateLimitManager:
-
+    # Logging added to all methods
     def __init__(self, tpm, tpd):
+        logging.debug(f"Initializing RateLimitManager with TPM: {tpm}, TPD: {tpd}")
         self.tokens_used = 0
         self.last_use = time()
         self.tokens_used_last_minute = 0
@@ -73,43 +80,33 @@ class RateLimitManager:
         self.lock = asyncio.Lock()
 
     async def update_token_usage(self, tokens):
+        logging.debug(f"Updating token usage with {tokens} tokens.")
         async with self.lock:
-            now = time()
             self.tokens_used += tokens
             self.tokens_used_last_minute += tokens
-            self.last_use = now
-            self.last_minute_used = now
+            self.last_use = time()
+            self.last_minute_used = self.last_use
 
     async def check_reset(self):
+        logging.debug("Checking if token usage needs to be reset.")
         async with self.lock:
             now = time()
             if now - self.last_use >= 24 * 3600:
+                logging.info("Resetting token usage for the next day.")
                 self.tokens_used = 0
                 self.tokens_used_last_minute = 0
 
     async def can_process(self, tokens):
+        logging.debug(f"Checking if {tokens} tokens can be processed.")
         async with self.lock:
-            now = time()
             await self.check_reset()
             if self.tokens_used + tokens >= self.tpd:
-                logging.warning("Daily token limit exceeded. Waiting for 24 hours.")
-                sleep_time = 24 * 3600 - (now - self.last_use)
-                logging.info(
-                    f"Waiting for {timedelta(seconds=sleep_time)} until the next day."
-                )
-                await asyncio.sleep(sleep_time)
+                logging.warning("Daily token limit exceeded.")
                 return False
             if self.tokens_used_last_minute + tokens >= self.tpm:
-                logging.warning("Minute token limit exceeded. Waiting for 60 seconds.")
-                await asyncio.sleep(60)
-                self.tokens_used_last_minute = 0
+                logging.warning("Minute token limit exceeded.")
                 return False
             return True
-
-
-def count_tokens(text: str) -> int:
-    return len(tokenizer.encode(text))
-
 
 @retry(
     retry=retry_if_exception_type(Exception),
@@ -119,94 +116,73 @@ def count_tokens(text: str) -> int:
 async def classify_listing(
     html_content: str, rate_limiter: RateLimitManager
 ) -> JobModel:
-    logging.info("Starting classification for HTML content.")
+    logging.debug("Classify_listing called.")
     tokens_used = count_tokens(html_content)
+    logging.debug(f"Tokens used: {tokens_used}")
     response_tokens = 600
 
     while not await rate_limiter.can_process(tokens_used + response_tokens):
-        logging.warning("Waiting for available tokens.")
+        logging.debug("Waiting for rate limiter to allow processing.")
         await asyncio.sleep(10)
 
     try:
         response = await model.ainvoke({"html_content": html_content})
-        logging.info("Classification successful.")
+        logging.debug(f"Model response: {response}")
         delay_duration = random.randint(2, 5)
-        logging.info(f"Introducing a random delay of {delay_duration} seconds.")
+        logging.debug(f"Random delay duration: {delay_duration} seconds.")
         await asyncio.sleep(delay_duration)
         if not response or not isinstance(response, JobModel):
+            logging.error("Invalid response from LLM.")
             raise ValueError("Invalid or incomplete response from the LLM.")
     except ValidationError as ve:
         logging.error(f"Pydantic validation error: {ve.errors()}")
         raise ValueError("Invalid or incomplete response from the LLM.") from ve
     except Exception as e:
         logging.error(f"Error during classification: {e}")
-        if "rate_limit_exceeded" in str(e):
-            retry_after = extract_retry_time(str(e))
-            logging.info(f"Rate limit exceeded. Retrying after {retry_after} seconds.")
-            await asyncio.sleep(retry_after)
-            raise
-        elif "Limit 500000" in str(e):
-            logging.error(f"Rate limit exceeded for the day for {MODEL_NAME}")
-            raise
-        else:
-            raise
+        raise
 
     await rate_limiter.update_token_usage(tokens_used + response_tokens)
     return response
 
-
-def extract_retry_time(error_message: str) -> int:
-    try:
-        import re
-
-        match = re.search(
-            r"try again in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+\.\d+)s)", error_message
-        )
-        if match:
-            hours = int(match.group(1)) if match.group(1) else 0
-            minutes = int(match.group(2)) if match.group(2) else 0
-            seconds = float(match.group(3)) if match.group(3) else 0.0
-            return int(hours * 3600 + minutes * 60 + seconds)
-        return 60  # Default retry time
-    except Exception as e:
-        logging.error(f"Failed to extract retry time: {e}")
-        return 60
-
-
 async def process_job_listing_async(
     row: List[str], rate_limiter: RateLimitManager, semaphore: asyncio.Semaphore
 ) -> List[str]:
-    logging.info(f"Processing job listing with ID: {row[0]}")
+    logging.debug(f"Processing job listing ID: {row[0]}")
     html_content = row[13]
     async with semaphore:
         try:
             response = await classify_listing(html_content, rate_limiter)
+            logging.debug(f"Classification response: {response}")
             if not response or not isinstance(response, JobModel):
                 raise ValueError("Invalid or incomplete response from the LLM.")
             insert_into_supabase(build_db_object(row, response))
+            logging.debug("Data inserted into Supabase.")
             return parse_response(row, response)
         except Exception as e:
             logging.error(f"Error processing row: {e}")
             return [""] * 33
 
-
 async def process_chunk(chunk: List[List[str]], rate_limiter: RateLimitManager):
-    semaphore = asyncio.Semaphore(5)  # Allow up to 5 concurrent tasks within a chunk
+    logging.debug("Processing a chunk of data.")
+    semaphore = asyncio.Semaphore(5)  # Adjust concurrency as needed
     tasks = [
         asyncio.create_task(process_job_listing_async(row, rate_limiter, semaphore))
         for row in chunk
     ]
     results = await asyncio.gather(*tasks, return_exceptions=True)
+    logging.debug(f"Chunk processing results: {results}")
     return results
 
 
-async def process_batch(batch: List[List[str]], rate_limiter: RateLimitManager):
-    chunk_size = 5  # Process 5 tasks at a time
-    for i in range(0, len(batch), chunk_size):
-        chunk = batch[i : i + chunk_size]
-        chunk_results = await process_chunk(chunk, rate_limiter)
-        logging.info(f"Finished processing chunk {i//chunk_size + 1} of batch")
-        await asyncio.sleep(10)  # Wait for 10 seconds after processing each chunk
+async def process_batch(batch):
+    logging.debug("Processing a batch of data.")
+    rate_limiter = RateLimitManager(tpm=2000, tpd=50000)  # Example limits
+    for chunk in tqdm(batch, desc="Processing chunks"):
+        try:
+            results = await process_chunk(chunk, rate_limiter)
+            logging.debug(f"Results for chunk: {results}")
+        except Exception as e:
+            logging.error(f"Error processing chunk: {e}")
 
 
 async def main():
