@@ -36,6 +36,11 @@ load_dotenv()
 API_KEY = os.environ.get("GROQ_API_KEY")
 MODEL_NAME = os.environ.get("MODEL_NAME")
 
+if not API_KEY or not MODEL_NAME:
+    raise EnvironmentError(
+        "GROQ_API_KEY and MODEL_NAME must be set in environment variables."
+    )
+
 llm = ChatGroq(
     temperature=0,
     model_name=MODEL_NAME,
@@ -164,33 +169,44 @@ def extract_retry_time(error_message: str) -> int:
             return int(hours * 3600 + minutes * 60 + seconds)
         return 60  # Default retry time
     except Exception as e:
-        print(f"Failed to extract retry time: {e}")
+        logging.error(f"Failed to extract retry time: {e}")
         return 60
 
 
 async def process_job_listing_async(
-    row: List[str], rate_limiter: RateLimitManager
+    row: List[str], rate_limiter: RateLimitManager, semaphore: asyncio.Semaphore
 ) -> List[str]:
     logging.info(f"Processing job listing with ID: {row[0]}")
     html_content = row[13]
-    try:
-        response = await classify_listing(html_content, rate_limiter)
-        if not response or not isinstance(response, JobModel):
-            raise ValueError("Invalid or incomplete response from the LLM.")
-        insert_into_supabase(build_db_object(row, response))
-        return parse_response(row, response)
-    except Exception as e:
-        print(f"Error processing row: {e}")
-        return [""] * 33
+    async with semaphore:
+        try:
+            response = await classify_listing(html_content, rate_limiter)
+            if not response or not isinstance(response, JobModel):
+                raise ValueError("Invalid or incomplete response from the LLM.")
+            insert_into_supabase(build_db_object(row, response))
+            return parse_response(row, response)
+        except Exception as e:
+            logging.error(f"Error processing row: {e}")
+            return [""] * 33
 
 
-async def process_batch(batch: List[List[str]], rate_limiter: RateLimitManager):
+async def process_chunk(chunk: List[List[str]], rate_limiter: RateLimitManager):
+    semaphore = asyncio.Semaphore(5)  # Allow up to 5 concurrent tasks within a chunk
     tasks = [
-        asyncio.create_task(process_job_listing_async(row, rate_limiter))
-        for row in batch
+        asyncio.create_task(process_job_listing_async(row, rate_limiter, semaphore))
+        for row in chunk
     ]
     results = await asyncio.gather(*tasks, return_exceptions=True)
     return results
+
+
+async def process_batch(batch: List[List[str]], rate_limiter: RateLimitManager):
+    chunk_size = 5  # Process 5 tasks at a time
+    for i in range(0, len(batch), chunk_size):
+        chunk = batch[i : i + chunk_size]
+        chunk_results = await process_chunk(chunk, rate_limiter)
+        logging.info(f"Finished processing chunk {i//chunk_size + 1} of batch")
+        await asyncio.sleep(10)  # Wait for 10 seconds after processing each chunk
 
 
 async def main():
@@ -199,16 +215,22 @@ async def main():
     rate_limiter = RateLimitManager(tpm, tpd)
     output_file_path = os.environ.get("OUTPUT_FILEPATH")
     input_file_path = os.environ.get("INPUT_FILEPATH")
+    START_ROW = int(os.environ.get("START_ROW", 0))
+
+    if not os.path.exists(input_file_path):
+        logging.error(f"Input file not found: {input_file_path}")
+        return
+
     with open(input_file_path, "r", encoding="utf-8") as infile:
         reader = csv.reader(infile)
         header = next(reader)
         rows = list(reader)
     new_header = header + parsed_headers
 
-    batch_size = 5  # Adjust batch size as needed (5 to 7)
+    batch_size = 50  # Adjust batch size as needed (5 to 7, 50, 100)
     num_rows = len(rows)
     results = []
-    START_ROW = int(os.environ.get("START_ROW"))
+
     for i in tqdm(
         range(START_ROW, num_rows, batch_size),
         total=(num_rows + batch_size - 1) // batch_size,
@@ -216,7 +238,8 @@ async def main():
         batch = rows[i : i + batch_size]
         batch_results = await process_batch(batch, rate_limiter)
         results.extend(batch_results)
-        logging.info(f"Finished processing batch {i}/{num_rows}")
+        logging.info(f"Finished processing batch {i}/{num_rows}\n waiting for a minute")
+
         await asyncio.sleep(60)  # Wait for 1 minute before processing the next batch
 
     with open(output_file_path, "a", newline="", encoding="utf-8") as outfile:
