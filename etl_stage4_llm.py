@@ -28,7 +28,8 @@ import logging
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+    level=logging.DEBUG,  # Changed to DEBUG for more detailed logs
+    format="%(asctime)s - %(levelname)s - %(message)s",
 )
 
 load_dotenv()
@@ -65,13 +66,6 @@ tokenizer = get_encoding("cl100k_base")
 def count_tokens(text: str) -> int:
     return len(tokenizer.encode(text))
 
-
-logging.basicConfig(
-    level=logging.DEBUG,  # Changed to DEBUG for more detailed logs
-    format="%(asctime)s - %(levelname)s - %(message)s",
-)
-
-# Example debug logging added throughout the script
 
 class RateLimitManager:
     # Logging added to all methods
