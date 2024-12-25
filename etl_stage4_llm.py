@@ -106,6 +106,7 @@ class RateLimitManager:
             if self.tokens_used_last_minute + tokens >= self.tpm:
                 logging.warning("Minute token limit exceeded.")
                 return False
+            logging.debug("{tokens} can be processed")
             return True
 
 @retry(
@@ -120,10 +121,15 @@ async def classify_listing(
     tokens_used = count_tokens(html_content)
     logging.debug(f"Tokens used: {tokens_used}")
     response_tokens = 600
+    break_time = False
 
-    while not await rate_limiter.can_process(tokens_used + response_tokens):
+    while (
+        not await rate_limiter.can_process(tokens_used + response_tokens)
+        and not break_time
+    ):
         logging.debug("Waiting for rate limiter to allow processing.")
         await asyncio.sleep(10)
+        break_time = True
 
     try:
         response = await model.ainvoke({"html_content": html_content})
@@ -162,26 +168,37 @@ async def process_job_listing_async(
             logging.error(f"Error processing row: {e}")
             return [""] * 33
 
-async def process_chunk(chunk: List[List[str]], rate_limiter: RateLimitManager):
-    logging.debug("Processing a chunk of data.")
+
+async def process_batch(batch, rate_limiter):
+    logging.debug("Processing a batch of data.")
     semaphore = asyncio.Semaphore(5)  # Adjust concurrency as needed
-    tasks = [
-        asyncio.create_task(process_job_listing_async(row, rate_limiter, semaphore))
-        for row in chunk
-    ]
-    results = await asyncio.gather(*tasks, return_exceptions=True)
+    tasks = []
+
+    # Create tasks for each chunk
+    for chunk in batch:
+        currr = chunk[:4]
+        logging.debug(f"Creating task for chunk: {currr=}")
+        tasks.append(
+            asyncio.create_task(
+                process_job_listing_async(chunk, rate_limiter, semaphore)
+            )
+        )
+
+    # Use tqdm to track the progress of gathering results
+    results = []
+    with tqdm(total=len(tasks), desc="Gathering results") as pbar:
+        try:
+            for future in asyncio.as_completed(tasks):
+                result = await future
+                results.append(result)
+                pbar.update(1)  # Update progress bar for each completed task
+        except Exception as e:
+            logging.error(f"Error processing chunk: {e}")
+
     logging.debug(f"Chunk processing results: {results}")
     return results
 
-async def process_batch(batch):
-    logging.debug("Processing a batch of data.")
-    rate_limiter = RateLimitManager(tpm=2000, tpd=50000)  # Example limits
-    for chunk in tqdm(batch, desc="Processing chunks"):
-        try:
-            results = await process_chunk(chunk, rate_limiter)
-            logging.debug(f"Results for chunk: {results}")
-        except Exception as e:
-            logging.error(f"Error processing chunk: {e}")
+
 async def main():
     tpm = 15000  # Tokens per minute
     tpd = 500000  # Tokens per day
@@ -200,7 +217,7 @@ async def main():
         rows = list(reader)
     new_header = header + parsed_headers
 
-    batch_size = 50  # Adjust batch size as needed (5 to 7, 50, 100)
+    batch_size = 5  # Adjust batch size as needed (5 to 7, 50, 100)
     num_rows = len(rows)
     results = []
 
