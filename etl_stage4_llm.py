@@ -89,16 +89,16 @@ class RateLimitManager:
 
     async def check_reset(self):
         logging.debug("Checking if token usage needs to be reset.")
-        async with self.lock:
-            now = time()
-            if now - self.last_use >= 24 * 3600:
-                logging.info("Resetting token usage for the next day.")
-                self.tokens_used = 0
-                self.tokens_used_last_minute = 0
+        now = time()
+        if now - self.last_use >= 24 * 3600:
+            logging.info("Resetting token usage for the next day.")
+            self.tokens_used = 0
+            self.tokens_used_last_minute = 0
 
     async def can_process(self, tokens):
         logging.debug(f"Checking if {tokens} tokens can be processed.")
         async with self.lock:
+            logging.debug(f"accessing lock ")
             await self.check_reset()
             if self.tokens_used + tokens >= self.tpd:
                 logging.warning("Daily token limit exceeded.")
@@ -122,7 +122,8 @@ async def classify_listing(
     logging.debug(f"Tokens used: {tokens_used}")
     response_tokens = 600
     break_time = False
-
+    can_process = await rate_limiter.can_process(tokens_used + response_tokens)
+    logging.debug(f"Can process: {can_process}, Break time: {break_time}")
     while (
         not await rate_limiter.can_process(tokens_used + response_tokens)
         and not break_time
