@@ -7,7 +7,7 @@ import csv
 import os
 from pydantic import ValidationError
 from tqdm import tqdm
-from db import insert_into_supabase
+from db import get_jobs_urls, insert_into_supabase
 from models import JobModel
 from parser import build_db_object, parse_response, parsed_headers
 from templates import instruction
@@ -109,9 +109,10 @@ class RateLimitManager:
             logging.debug("{tokens} can be processed")
             return True
 
+
 @retry(
     retry=retry_if_exception_type(Exception),
-    stop=stop_after_attempt(3),
+    stop=stop_after_attempt(1),
     wait=wait_chain(wait_fixed(80), wait_random_exponential(multiplier=1, max=60)),
 )
 async def classify_listing(
@@ -166,11 +167,11 @@ async def process_job_listing_async(
             logging.debug("Data inserted into Supabase.")
             return parse_response(row, response)
         except Exception as e:
-            logging.error(f"Error processing row: {e}")
+            logging.error(f"Error processing row: {e} skipped")
             return [""] * 33
 
 
-async def process_batch(batch, rate_limiter):
+async def process_batch(batch, rate_limiter, done_urls):
     logging.debug("Processing a batch of data.")
     semaphore = asyncio.Semaphore(5)  # Adjust concurrency as needed
     tasks = []
@@ -178,6 +179,9 @@ async def process_batch(batch, rate_limiter):
     # Create tasks for each chunk
     for chunk in batch:
         currr = chunk[:4]
+        if chunk[7] in done_urls:
+            logging.debug(f"{currr} already processed before and is in the db")
+            continue
         logging.debug(f"Creating task for chunk: {currr=}")
         tasks.append(
             asyncio.create_task(
@@ -206,7 +210,7 @@ async def main():
     rate_limiter = RateLimitManager(tpm, tpd)
     output_file_path = os.environ.get("OUTPUT_FILEPATH")
     input_file_path = os.environ.get("INPUT_FILEPATH")
-    START_ROW = int(os.environ.get("START_ROW", 15))
+    START_ROW = int(os.environ.get("START_ROW", 0))
 
     if not os.path.exists(input_file_path):
         logging.error(f"Input file not found: {input_file_path}")
@@ -221,17 +225,21 @@ async def main():
     batch_size = 5  # Adjust batch size as needed (5 to 7, 50, 100)
     num_rows = len(rows)
     results = []
+    done_urls = get_jobs_urls()
+    print(done_urls)
+    # import sys
 
+    # sys.exit()
     for i in tqdm(
         range(START_ROW, num_rows, batch_size),
         total=(num_rows + batch_size - 1) // batch_size,
     ):
         batch = rows[i : i + batch_size]
-        batch_results = await process_batch(batch, rate_limiter)
+        batch_results = await process_batch(batch, rate_limiter, done_urls)
         results.extend(batch_results)
-        logging.info(f"Finished processing batch {i}/{num_rows}\n waiting for a minute")
+        logging.info(f"Finished processing batch {i}/{num_rows}\n waiting for 10 secs")
 
-        await asyncio.sleep(60)  # Wait for 1 minute before processing the next batch
+        await asyncio.sleep(10)  # Wait for 1 minute before processing the next batch
 
     with open(output_file_path, "a", newline="", encoding="utf-8") as outfile:
         writer = csv.writer(outfile)

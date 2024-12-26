@@ -33,7 +33,7 @@ class CompanyContactInformation(BaseModel):
 
 
 class Company(BaseModel):
-    name: Optional[str] = Field(None, description="Name of the company, if mentioned.")
+    name: str = Field(None, description="Name of the company, if mentioned.")
     description: Optional[str] = Field(
         None, description="Brief description of the company, if available."
     )

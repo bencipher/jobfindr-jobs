@@ -18,3 +18,14 @@ def insert_into_supabase(data):
     except Exception as e:
         print(f"{data.get("link")} insertion failed: {e}")
         raise Exception("Database insertion failed") from e
+
+
+def get_jobs_urls():
+    supabase: Client = connect_to_supabase()
+    try:
+        response = supabase.table("scraped_data").select("link").execute()
+        links = [item["link"] for item in response.data]
+        return links
+    except Exception as e:
+        print(f"URL read failed: {e}")
+        raise Exception("Database read failed") from e
