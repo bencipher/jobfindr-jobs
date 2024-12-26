@@ -14,19 +14,19 @@ Company Information:
 
 Job Details:  
 9. job_title: What is the job title?  
-10. job_overview: What is the job overview?  
+10. job_overview: give an abstract of the entire vacancy, focusing on the motivation, goals and expectations?  
 11. job_requirements: What are the key job requirements?  
 12. job_responsibilities: What are the primary job responsibilities?  
 13. job_salary: What is the job's salary?  
-14. job_tags: What tags are associated with the job?  
+14. job_tags: Generate a list of tags that can be attributed to the role  
 15. application_deadline: What is the application deadline?  
-16. experience_level: What is the required experience level, answer should be one of (Intern, Entry, Middle, Senior, Executive)?  
+16. experience_level: classify the experience level into one of these: Intern, Entry, Middle, Senior, Executive  
 17. education_requirements: What are the educational qualifications?  
-18. benefits: What benefits are offered?  
-19. technologies: What technologies or tools are required?  
-20. working_hours: What are the working hours?  
+18. benefits: what will the applicant gain for working for the company in this capacity  
+19. technologies: What technologies or tools does the company use for this role  
+20. working_hours: What are the working hours for this role?  
 21. timezone: What timezone does the job operate in?  
-22. languages: What languages are required for the job?  
+22. languages: What is the primary communication language or languages for the company or role?  
 
 Application Details:  
 23. is_remote: Is the job remote?  

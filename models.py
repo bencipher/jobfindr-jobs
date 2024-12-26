@@ -9,7 +9,7 @@ class ExperienceLevel(Enum):
     MIDDLE = "Middle"
     SENIOR = "Senior"
     EXECUTIVE = "Executive"
-    EARLY_CAREER = "Early Career"
+    # EARLY_CAREER = "Early Career"
     OTHER = "Other"
 
 
@@ -120,5 +120,5 @@ class JobModel(BaseModel):
         None, description="Timezone information specified or inferred."
     )
     languages: Optional[List[str]] = Field(
-        None, description="Languages specified or inferred for the job"
+        "English", description="Languages specified or inferred for the job"
     )
