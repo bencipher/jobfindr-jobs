@@ -141,6 +141,7 @@ async def classify_listing(
     break_time = False
     can_process = await rate_limiter.can_process(tokens_used + response_tokens)
     logging.debug(f"Can process: {can_process}, Break time: {break_time}")
+    
     while (
         not await rate_limiter.can_process(tokens_used + response_tokens)
         and not break_time
@@ -152,18 +153,25 @@ async def classify_listing(
     try:
         response = await model.ainvoke({"html_content": html_content})
         logging.debug(f"Model response: {response}")
+
+        # Check if response is an instance of JobModel
+        if not isinstance(response, JobModel):
+            logging.error("Invalid response from LLM. Expected JobModel.")
+            raise ValueError("Invalid or incomplete response from the LLM.")
+
         delay_duration = random.randint(5, 25)
         logging.debug(f"Random delay duration: {delay_duration} seconds.")
         await asyncio.sleep(delay_duration)
-        if not response or not isinstance(response, JobModel):
-            logging.error("Invalid response from LLM.")
-            raise ValueError("Invalid or incomplete response from the LLM.")
-    except ValidationError as ve:
-        logging.error(f"Pydantic validation error: {ve.errors()}")
-        raise ValueError("Invalid or incomplete response from the LLM.") from ve
+
     except Exception as e:
-        logging.error(f"Error during classification: {e}")
-        raise
+        if hasattr(e, 'response') and e.response is not None and e.response.status == 429:
+            retry_after = int(e.response.headers.get('Retry-After', 60))  # Default to 60 seconds if not present
+            logging.warning(f"Rate limit exceeded. Retrying after {retry_after} seconds.")
+            await asyncio.sleep(retry_after)
+            return await classify_listing(html_content, rate_limiter)  # Retry the request
+        else:
+            logging.error(f"Error during classification: {e}")
+            raise
 
     await rate_limiter.update_token_usage(tokens_used + response_tokens)
     return response
