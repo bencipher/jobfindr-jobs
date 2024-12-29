@@ -13,7 +13,7 @@ Company Information:
 8. website: What is the company's website?  
 
 Job Details:  
-9. job_title: What is the job title?  
+9. job_title: Get the job title from the text or formulate one based on the overrall context.  
 10. job_overview: give an abstract of the entire vacancy, focusing on the motivation, goals and expectations?  
 11. job_requirements: What are the key job requirements.
 12. job_responsibilities: What are the key or primary responsiilities for the role/position.  
