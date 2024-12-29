@@ -25,6 +25,7 @@ from tenacity import (
 from tiktoken import get_encoding
 from dotenv import load_dotenv
 import logging
+from collections import deque
 
 # Configure logging
 logging.basicConfig(
@@ -71,21 +72,35 @@ class RateLimitManager:
     # Logging added to all methods
     def __init__(self, tpm, tpd):
         logging.debug(f"Initializing RateLimitManager with TPM: {tpm}, TPD: {tpd}")
-        self.tokens_used = 0
+        # self.tokens_used = 0
+        self.total_session_token = 0
         self.last_use = time()
-        self.tokens_used_last_minute = 0
-        self.last_minute_used = time()
         self.tpm = tpm
         self.tpd = tpd
         self.lock = asyncio.Lock()
+        self.token_usage_timestamps = deque()  # To track timestamps of token usage
 
     async def update_token_usage(self, tokens):
         logging.debug(f"Updating token usage with {tokens} tokens.")
         async with self.lock:
-            self.tokens_used += tokens
-            self.tokens_used_last_minute += tokens
-            self.last_use = time()
-            self.last_minute_used = self.last_use
+            current_time = time()
+            self.total_session_token += tokens
+            # self.tokens_used += tokens
+            self.token_usage_timestamps.append(
+                (current_time, tokens)
+            )  # Store the timestamp and tokens used
+
+            # Remove tokens that are older than 60 seconds
+            while (
+                self.token_usage_timestamps
+                and self.token_usage_timestamps[0][0] < current_time - 60
+            ):
+                old_time, old_tokens = self.token_usage_timestamps.popleft()
+                self.tokens_used -= (
+                    old_tokens  # Subtract the tokens that are no longer in the window
+                )
+
+            self.last_use = current_time
 
     async def check_reset(self):
         logging.debug("Checking if token usage needs to be reset.")
@@ -93,20 +108,21 @@ class RateLimitManager:
         if now - self.last_use >= 24 * 3600:
             logging.info("Resetting token usage for the next day.")
             self.tokens_used = 0
-            self.tokens_used_last_minute = 0
 
     async def can_process(self, tokens):
         logging.debug(f"Checking if {tokens} tokens can be processed.")
         async with self.lock:
-            logging.debug(f"accessing lock ")
             await self.check_reset()
-            if self.tokens_used + tokens >= self.tpd:
+            if self.total_session_token + tokens >= self.tpd:
                 logging.warning("Daily token limit exceeded.")
                 return False
-            if self.tokens_used_last_minute + tokens >= self.tpm:
+            # Calculate the sum of tokens used in the last minute
+            tokens_in_last_minute = sum(tk for t, tk in self.token_usage_timestamps if time() - t < 60)
+            logging.info(f"Token used in the past one minute is {tokens_in_last_minute}, adding extra {tokens} will {'exceed' if sum(tokens_in_last_minute, tokens)>self.tpm else 'not exceed'} limit")
+            if tokens_in_last_minute + tokens > self.tpm:
                 logging.warning("Minute token limit exceeded.")
                 return False
-            logging.debug("{tokens} can be processed")
+            logging.debug(f"{tokens} can be processed")
             return True
 
 
@@ -121,7 +137,7 @@ async def classify_listing(
     logging.debug("Classify_listing called.")
     tokens_used = count_tokens(html_content)
     logging.debug(f"Tokens used: {tokens_used}")
-    response_tokens = 600
+    response_tokens = 1000
     break_time = False
     can_process = await rate_limiter.can_process(tokens_used + response_tokens)
     logging.debug(f"Can process: {can_process}, Break time: {break_time}")
@@ -130,13 +146,13 @@ async def classify_listing(
         and not break_time
     ):
         logging.debug("Waiting for rate limiter to allow processing.")
-        await asyncio.sleep(10)
+        await asyncio.sleep(35)
         break_time = True
 
     try:
         response = await model.ainvoke({"html_content": html_content})
         logging.debug(f"Model response: {response}")
-        delay_duration = random.randint(2, 5)
+        delay_duration = random.randint(5, 25)
         logging.debug(f"Random delay duration: {delay_duration} seconds.")
         await asyncio.sleep(delay_duration)
         if not response or not isinstance(response, JobModel):
@@ -156,7 +172,7 @@ async def process_job_listing_async(
     row: List[str], rate_limiter: RateLimitManager, semaphore: asyncio.Semaphore
 ) -> List[str]:
     logging.debug(f"Processing job listing ID: {row[0]}")
-    html_content = row[13]
+    html_content = f"{row[13]}\n{row[6]}\n{row[8]}\n{row[12]}"
     async with semaphore:
         try:
             response = await classify_listing(html_content, rate_limiter)
@@ -205,12 +221,12 @@ async def process_batch(batch, rate_limiter, done_urls):
 
 
 async def main():
-    tpm = 15000  # Tokens per minute
-    tpd = 500000  # Tokens per day
+    tpm = int(os.environ.get("TPM", 15000))
+    tpd = int(os.environ.get("TPD", 500000))
     rate_limiter = RateLimitManager(tpm, tpd)
     output_file_path = os.environ.get("OUTPUT_FILEPATH")
     input_file_path = os.environ.get("INPUT_FILEPATH")
-    START_ROW = int(os.environ.get("START_ROW", 0))
+    START_ROW = int(os.environ.get("START_ROW", 600))
 
     if not os.path.exists(input_file_path):
         logging.error(f"Input file not found: {input_file_path}")
