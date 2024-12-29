@@ -118,7 +118,7 @@ class RateLimitManager:
                 return False
             # Calculate the sum of tokens used in the last minute
             tokens_in_last_minute = sum(tk for t, tk in self.token_usage_timestamps if time() - t < 60)
-            logging.info(f"Token used in the past one minute is {tokens_in_last_minute}, adding extra {tokens} will {'exceed' if sum(tokens_in_last_minute, tokens)>self.tpm else 'not exceed'} limit")
+            logging.info(f"Token used in the past one minute is {tokens_in_last_minute}, adding extra {tokens} will {'exceed' if tokens_in_last_minute + tokens > self.tpm else 'not exceed'} limit")
             if tokens_in_last_minute + tokens > self.tpm:
                 logging.warning("Minute token limit exceeded.")
                 return False
