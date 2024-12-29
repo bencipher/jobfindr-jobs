@@ -1,12 +1,14 @@
 from enum import Enum
-from typing import List, Optional, Any, Dict
-from pydantic import BaseModel, Field
+from typing import List, Optional, Any, Dict, Union
+from pydantic import BaseModel, Field, validator, field_validator
 
 
 class ExperienceLevel(Enum):
     INTERN = "Intern"
     ENTRY = "Entry"
+    INTERMEDIATE = "Intermediate"
     MIDDLE = "Middle"
+    UPPER_MIDDLE = "Middle to Senior"
     SENIOR = "Senior"
     EXECUTIVE = "Executive"
     # EARLY_CAREER = "Early Career"
@@ -101,10 +103,10 @@ class JobModel(BaseModel):
     )
     experience_level: Optional[ExperienceLevel] = Field(
         None,
-        description="Required experience level for the job, allowed values in example.",
-        example=["Intern", "Entry", "Middle", "Senior", "Executive"],
+        description="Required experience level for the job, allowed values in example. Mid ot Senior or MIddles to senior should be categorized as 'Middle to Senior'",
+        example=["Intern", "Entry", "Middle", "Senior", "Executive", "Middle to Senior"],
     )
-    education_requirements: Optional[str] = Field(
+    education_requirements: Optional[Union[str, List[str]]] = Field(
         None, description="Educational qualifications required for the role."
     )
     benefits: Optional[List[str]] = Field(
@@ -122,3 +124,17 @@ class JobModel(BaseModel):
     languages: Optional[List[str]] = Field(
         "English", description="Languages specified or inferred for the job"
     )
+
+    @field_validator("education_requirements", mode="before")
+    def validate_education_requirements(cls, value):
+        if isinstance(value, list):
+            # Convert list to a comma-separated string
+            return ", ".join(value)
+        elif value is None:
+            return None
+        elif isinstance(value, str):
+            return value
+        else:
+            raise ValueError(
+                "education_requirements must be a string or a list of strings."
+            )
