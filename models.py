@@ -54,9 +54,9 @@ class JobModel(BaseModel):
     job_requirements: List[str] = Field(
         ..., description="List of key job requirements or qualifications."
     )
-    job_responsibilities: List[str] = Field(
-        ..., description="List of primary responsibilities for the role."
-    )  # Required field
+    job_responsibilities: Optional[List[str]] = Field(
+        None, description="List of primary responsibilities for the role."
+    )
 
     job_salary: Optional[str] = Field(
         None, description="Salary information, if provided."
