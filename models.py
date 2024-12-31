@@ -1,6 +1,6 @@
 from enum import Enum
-from typing import List, Optional, Any, Dict, Union
-from pydantic import BaseModel, Field, validator, field_validator
+from typing import List, Optional, Any
+from pydantic import BaseModel, Field, field_validator
 
 
 class ExperienceLevel(Enum):
@@ -11,7 +11,6 @@ class ExperienceLevel(Enum):
     UPPER_MIDDLE = "Middle to Senior"
     SENIOR = "Senior"
     EXECUTIVE = "Executive"
-    # EARLY_CAREER = "Early Career"
     OTHER = "Other"
 
 
@@ -20,13 +19,13 @@ class CompanyContactInformation(BaseModel):
         None, description="Contact email of the company, if available."
     )
     phone: Optional[str] = Field(
-        None, description="phone number info obtainable from the job vacancy."
+        None, description="Phone number info obtainable from the job vacancy."
     )
     address: Optional[str] = Field(
         None, description="Physical address or location of the company, if available."
     )
     industry: Optional[str] = Field(
-        None, description="Classification of the industry the job belongs in"
+        None, description="Classification of the industry the job belongs in."
     )
     company_size: Optional[str] = Field(
         None, description="The size of the company (e.g., '500+ employees')."
@@ -57,7 +56,6 @@ class JobModel(BaseModel):
     job_responsibilities: Optional[List[str]] = Field(
         None, description="List of primary responsibilities for the role."
     )
-
     job_salary: Optional[str] = Field(
         None, description="Salary information, if provided."
     )
@@ -66,47 +64,54 @@ class JobModel(BaseModel):
         description="List of tags related to the job (e.g., 'Engineering', 'Remote').",
     )
     is_remote: Optional[bool] = Field(
-        None, description="can the job be classified as remote"
+        None, description="Can the job be classified as remote."
     )
     is_full_time: Optional[bool] = Field(
-        None, description="can the job be classified as full-time"
+        None, description="Can the job be classified as full-time."
     )
     is_part_time: Optional[bool] = Field(
-        None, description="can the job be classified as part-time."
+        None, description="Can the job be classified as part-time."
     )
     is_contract: Optional[bool] = Field(
-        None, description="can the job be classified as a contract role."
+        None, description="Can the job be classified as a contract role."
     )
     is_internship: Optional[bool] = Field(
-        None, description="can the job be classified as an internship."
+        None, description="Can the job be classified as an internship."
     )
     is_open_to_Nigerians: Optional[bool] = Field(
         None, description="Boolean indicating if Nigerians can apply."
     )
     is_remote_anywhere: Optional[bool] = Field(
-        None, description="can the job be done from anywhere."
+        None, description="Can the job be done from anywhere."
     )
     office_location: Optional[str] = Field(
-        None, description="Info about job physical location or reporting office"
+        None, description="Info about job physical location or reporting office."
     )
     is_pay_monthly: Optional[bool] = Field(
-        None, description="is the job payment monthly."
+        None, description="Is the job payment monthly."
     )
     is_pay_hourly: Optional[bool] = Field(
-        None, description="is the job payment hourly."
+        None, description="Is the job payment hourly."
     )
     is_open_to_relocation: Optional[bool] = Field(
-        None, description="does the job supports relocation."
+        None, description="Does the job support relocation."
     )
     application_deadline: Optional[str] = Field(
         None, description="Deadline for submitting job applications."
     )
     experience_level: Optional[ExperienceLevel] = Field(
         None,
-        description="Required experience level for the job, allowed values in example. Mid ot Senior or MIddles to senior should be categorized as 'Middle to Senior'",
-        example=["Intern", "Entry", "Middle", "Senior", "Executive", "Middle to Senior"],
+        description="Required experience level for the job, allowed values in example.",
+        example=[
+            "Intern",
+            "Entry",
+            "Middle",
+            "Senior",
+            "Executive",
+            "Middle to Senior",
+        ],
     )
-    education_requirements: Optional[Union[str, List[str]]] = Field(
+    education_requirements: Optional[List[str]] = Field(
         None, description="Educational qualifications required for the role."
     )
     benefits: Optional[List[str]] = Field(
@@ -118,50 +123,52 @@ class JobModel(BaseModel):
     working_hours: Optional[str] = Field(
         None, description="Details about working hours for the job."
     )
-    timezone: Optional[Union[str, List[str]]] = Field(
+    timezone: Optional[List[str]] = Field(
         None, description="Timezone information specified or inferred."
     )
     languages: Optional[List[str]] = Field(
-        None, description="Languages specified or inferred for the job"
+        None, description="Languages specified or inferred for the job."
     )
 
     @field_validator("languages", mode="before")
-    def validate_languages(cls, value):
+    def validate_languages(cls, value) -> Optional[List[str]]:
         return cls.validate_list_or_string(value, "languages")
 
     @field_validator("education_requirements", mode="before")
-    def validate_education_requirements(cls, value):
+    def validate_education_requirements(cls, value) -> Optional[List[str]]:
         return cls.validate_list_or_string(value, "education_requirements")
 
     @field_validator("office_location", mode="before")
-    def validate_office_location(cls, value):
+    def validate_office_location(cls, value) -> Optional[str]:
         if isinstance(value, str):
-            return [value.strip()]
-        return cls.validate_list_or_string(value, "office_location")
+            return value.strip()
+        return value
 
     @field_validator("job_requirements", mode="before")
-    def validate_job_requirements(cls, value):
-        return cls.validate_list_or_string(value, "job_requirements")
+    def validate_job_requirements(cls, value) -> List[str]:
+        return cls.validate_list_or_string(value, "job_requirements") or []
 
     @field_validator("benefits", mode="before")
-    def validate_benefits(cls, value):
+    def validate_benefits(cls, value) -> Optional[List[str]]:
         return cls.validate_list_or_string(value, "benefits")
 
     @field_validator("technologies", mode="before")
-    def validate_technologies(cls, value):
+    def validate_technologies(cls, value) -> Optional[List[str]]:
         return cls.validate_list_or_string(value, "technologies")
 
     @field_validator("timezone", mode="before")
-    def validate_timezone(cls, value):
+    def validate_timezone(cls, value) -> Optional[List[str]]:
         return cls.validate_list_or_string(value, "timezone")
 
     @classmethod
-    def validate_list_or_string(cls, value, field_name):
+    def validate_list_or_string(
+        cls, value: Any, field_name: str
+    ) -> Optional[List[str]]:
         if isinstance(value, list):
-            return [v.strip() for v in value if v.strip()]
-        elif value is None:
-            return None
+            return [v.strip() for v in value if isinstance(v, str) and v.strip()]
         elif isinstance(value, str):
             return [v.strip() for v in value.split(",") if v.strip()]
+        elif value is None:
+            return None
         else:
             raise ValueError(f"{field_name} must be a string or a list of strings.")
