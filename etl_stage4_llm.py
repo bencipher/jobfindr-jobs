@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import List
 import csv
 import os
+from langchain_openai import ChatOpenAI
 from pydantic import ValidationError
 from tqdm import tqdm
 from db import get_jobs_urls, insert_into_supabase
@@ -13,6 +14,7 @@ from parser import build_db_object, parse_response, parsed_headers
 from templates import instruction
 from langchain_core.prompts import PromptTemplate
 from langchain_groq import ChatGroq
+
 from langchain.output_parsers import PydanticOutputParser
 from tenacity import (
     retry,
@@ -26,6 +28,8 @@ from tiktoken import get_encoding
 from dotenv import load_dotenv
 import logging
 from collections import deque
+import re
+
 
 # Configure logging
 logging.basicConfig(
@@ -49,6 +53,8 @@ llm = ChatGroq(
     api_key=API_KEY,
 )
 
+
+# llm = ChatOpenAI(model="gpt-4o-mini", api_key=os.environ.get("OPENAI_APIKEY"))
 pydantic_parser = PydanticOutputParser(pydantic_object=JobModel)
 
 prompt = PromptTemplate(
@@ -62,7 +68,8 @@ prompt = PromptTemplate(
 model = prompt | llm | pydantic_parser
 
 tokenizer = get_encoding("cl100k_base")
-
+db_lock = asyncio.Lock()
+model_lock = asyncio.Lock()
 
 def count_tokens(text: str) -> int:
     return len(tokenizer.encode(text))
@@ -141,7 +148,7 @@ async def classify_listing(
     break_time = False
     can_process = await rate_limiter.can_process(tokens_used + response_tokens)
     logging.debug(f"Can process: {can_process}, Break time: {break_time}")
-    
+
     while (
         not await rate_limiter.can_process(tokens_used + response_tokens)
         and not break_time
@@ -151,6 +158,8 @@ async def classify_listing(
         break_time = True
 
     try:
+        logging.info("Calling Model with Input")
+        sleep(random.randint(5, 15))
         response = await model.ainvoke({"html_content": html_content})
         logging.debug(f"Model response: {response}")
 
@@ -176,6 +185,7 @@ async def classify_listing(
     await rate_limiter.update_token_usage(tokens_used + response_tokens)
     return response
 
+
 async def process_job_listing_async(
     row: List[str], rate_limiter: RateLimitManager, semaphore: asyncio.Semaphore
 ) -> List[str]:
@@ -183,12 +193,20 @@ async def process_job_listing_async(
     html_content = f"{row[13]}\n{row[6]}\n{row[8]}\n{row[12]}"
     async with semaphore:
         try:
-            response = await classify_listing(html_content, rate_limiter)
-            logging.debug(f"Classification response: {response}")
-            if not response or not isinstance(response, JobModel):
-                raise ValueError("Invalid or incomplete response from the LLM.")
-            insert_into_supabase(build_db_object(row, response))
-            logging.debug("Data inserted into Supabase.")
+            async with model_lock:
+                response = await classify_listing(html_content, rate_limiter)
+                if not response or not isinstance(response, JobModel):
+                    raise ValueError("Invalid or incomplete response from the LLM.")
+
+                logging.debug(f"Classification completed for {row[0]=}")
+
+            # Use the mutex lock for database insertion
+            async with db_lock:
+                logging.debug("Sending to DB")
+                insert_into_supabase(build_db_object(row, response))
+                asyncio.sleep(random.randint(10, 20))
+                logging.debug("Data inserted into Supabase for {row[0]=}")
+
             return parse_response(row, response)
         except Exception as e:
             logging.error(f"Error processing row: {e} skipped")
@@ -202,9 +220,15 @@ async def process_batch(batch, rate_limiter, done_urls):
 
     # Create tasks for each chunk
     for chunk in batch:
-        currr = chunk[:4]
+        currr = chunk[2:4]
+        currr.append(chunk[7])
+        if any(
+            lang in chunk[13] for lang in os.environ.get("SKIPPED_LANG").split(",")
+        ) or not re.match(r"^[\x00-\x7F]*$", chunk[13]):
+            logging.debug(f"Skipping non-English content in chunk: {currr}")
+            continue
         if chunk[7] in done_urls:
-            logging.debug(f"{currr} already processed before and is in the db")
+            logging.debug(f"{currr} - already processed before and is in the db")
             continue
         logging.debug(f"Creating task for chunk: {currr=}")
         tasks.append(
@@ -216,25 +240,26 @@ async def process_batch(batch, rate_limiter, done_urls):
     # Use tqdm to track the progress of gathering results
     results = []
     with tqdm(total=len(tasks), desc="Gathering results") as pbar:
-        try:
-            for future in asyncio.as_completed(tasks):
+        for future in asyncio.as_completed(tasks):
+            try:
                 result = await future
                 results.append(result)
+            except Exception as e:
+                logging.error(f"Error processing chunk: {e}")
+            finally:
                 pbar.update(1)  # Update progress bar for each completed task
-        except Exception as e:
-            logging.error(f"Error processing chunk: {e}")
 
-    logging.debug(f"Chunk processing results: {results}")
+    logging.debug(f"Chunk processing results done")
     return results
 
 
 async def main():
-    tpm = int(os.environ.get("TPM", 15000))
-    tpd = int(os.environ.get("TPD", 500000))
+    tpm = int(os.environ.get("TPM"))
+    tpd = int(os.environ.get("TPD"))
     rate_limiter = RateLimitManager(tpm, tpd)
     output_file_path = os.environ.get("OUTPUT_FILEPATH")
     input_file_path = os.environ.get("INPUT_FILEPATH")
-    START_ROW = int(os.environ.get("START_ROW", 600))
+    START_ROW = int(os.environ.get("START_ROW", 1250))
 
     if not os.path.exists(input_file_path):
         logging.error(f"Input file not found: {input_file_path}")
@@ -246,11 +271,11 @@ async def main():
         rows = list(reader)
     new_header = header + parsed_headers
 
-    batch_size = 5  # Adjust batch size as needed (5 to 7, 50, 100)
+    batch_size = 10  # Adjust batch size as needed (5 to 7, 50, 100)
     num_rows = len(rows)
     results = []
     done_urls = get_jobs_urls()
-    print(done_urls)
+    print(done_urls, len(done_urls))
     # import sys
 
     # sys.exit()
