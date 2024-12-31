@@ -118,23 +118,32 @@ class JobModel(BaseModel):
     working_hours: Optional[str] = Field(
         None, description="Details about working hours for the job."
     )
-    timezone: Optional[str] = Field(
+    timezone: Optional[Union[str, List[str]]] = Field(
         None, description="Timezone information specified or inferred."
     )
     languages: Optional[List[str]] = Field(
-        "English", description="Languages specified or inferred for the job"
+        None, description="Languages specified or inferred for the job"
     )
+
+    @field_validator("languages", mode="before")
+    def validate_languages(cls, value):
+        return cls.validate_list_or_string(value, "languages")
 
     @field_validator("education_requirements", mode="before")
     def validate_education_requirements(cls, value):
+        return cls.validate_list_or_string(value, "education_requirements")
+
+    @field_validator("office_location", mode="before")
+    def validate_office_location(cls, value):
+        return cls.validate_list_or_string(value, "office_location")
+
+    @classmethod
+    def validate_list_or_string(cls, value, field_name):
         if isinstance(value, list):
-            # Convert list to a comma-separated string
             return ", ".join(value)
         elif value is None:
             return None
         elif isinstance(value, str):
             return value
         else:
-            raise ValueError(
-                "education_requirements must be a string or a list of strings."
-            )
+            raise ValueError(f"{field_name} must be a string or a list of strings.")

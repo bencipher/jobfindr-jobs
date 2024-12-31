@@ -7,8 +7,9 @@ import csv
 import os
 from langchain_openai import ChatOpenAI
 from pydantic import ValidationError
+from supabase import Client
 from tqdm import tqdm
-from db import get_jobs_urls, insert_into_supabase
+from db import connect_to_supabase, get_jobs_urls, insert_into_supabase
 from models import JobModel
 from parser import build_db_object, parse_response, parsed_headers
 from templates import instruction
@@ -38,7 +39,7 @@ logging.basicConfig(
 )
 
 load_dotenv()
-
+client: Client = connect_to_supabase()
 API_KEY = os.environ.get("GROQ_API_KEY")
 MODEL_NAME = os.environ.get("MODEL_NAME")
 
@@ -203,8 +204,8 @@ async def process_job_listing_async(
             # Use the mutex lock for database insertion
             async with db_lock:
                 logging.debug("Sending to DB")
-                insert_into_supabase(build_db_object(row, response))
-                await asyncio.sleep(random.randint(10, 20))
+                insert_into_supabase(build_db_object(row, response), client)
+                await asyncio.sleep(random.randint(2, 5))
                 logging.debug("Data inserted into Supabase for {row[0]=}")
 
             return parse_response(row, response)
@@ -274,7 +275,7 @@ async def main():
     batch_size = 10  # Adjust batch size as needed (5 to 7, 50, 100)
     num_rows = len(rows)
     results = []
-    done_urls = get_jobs_urls()
+    done_urls = get_jobs_urls(client)
     print(done_urls, len(done_urls))
     # import sys
 
