@@ -221,8 +221,7 @@ async def process_batch(batch, rate_limiter, done_urls):
 
     # Create tasks for each chunk
     for chunk in batch:
-        currr = chunk[2:4]
-        currr.append(chunk[7])
+        currr = chunk[0:1] + [chunk[6:8]]
         if any(
             lang in chunk[13] for lang in os.environ.get("SKIPPED_LANG").split(",")
         ) or not re.match(r"^[\x00-\x7F]*$", chunk[13]):
