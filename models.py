@@ -135,6 +135,8 @@ class JobModel(BaseModel):
 
     @field_validator("office_location", mode="before")
     def validate_office_location(cls, value):
+        if isinstance(value, str):
+            return [value.strip()]
         return cls.validate_list_or_string(value, "office_location")
 
     @field_validator("job_requirements", mode="before")
@@ -156,10 +158,10 @@ class JobModel(BaseModel):
     @classmethod
     def validate_list_or_string(cls, value, field_name):
         if isinstance(value, list):
-            return ", ".join(value)
+            return [v.strip() for v in value if v.strip()]
         elif value is None:
             return None
         elif isinstance(value, str):
-            return value
+            return [v.strip() for v in value.split(",") if v.strip()]
         else:
             raise ValueError(f"{field_name} must be a string or a list of strings.")
