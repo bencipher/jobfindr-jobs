@@ -15,6 +15,7 @@ supabase = "^2.10.0"
 tqdm = "^4.67.1"
 bs4 = "^0.0.2"
 tiktoken = "^0.8.0"
+langchain-openai = "^0.2.14"
 
 
 [tool.poetry.group.dev.dependencies]
