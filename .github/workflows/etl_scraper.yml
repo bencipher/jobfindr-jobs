@@ -43,6 +43,7 @@ jobs:
         BATCH_SIZE: ${{ vars.BATCH_SIZE }}
         MODEL_NAME: ${{ vars.MODEL_NAME }}
         START_ROW: ${{ vars.START_ROW }}
+        SKIPPED_LANG: ${{ vars.SKIPPED_LANG }}
       run: python etl_stage4_llm.py
     
 

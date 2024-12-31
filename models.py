@@ -137,6 +137,22 @@ class JobModel(BaseModel):
     def validate_office_location(cls, value):
         return cls.validate_list_or_string(value, "office_location")
 
+    @field_validator("job_requirements", mode="before")
+    def validate_job_requirements(cls, value):
+        return cls.validate_list_or_string(value, "job_requirements")
+
+    @field_validator("benefits", mode="before")
+    def validate_benefits(cls, value):
+        return cls.validate_list_or_string(value, "benefits")
+
+    @field_validator("technologies", mode="before")
+    def validate_technologies(cls, value):
+        return cls.validate_list_or_string(value, "technologies")
+
+    @field_validator("timezone", mode="before")
+    def validate_timezone(cls, value):
+        return cls.validate_list_or_string(value, "timezone")
+
     @classmethod
     def validate_list_or_string(cls, value, field_name):
         if isinstance(value, list):
