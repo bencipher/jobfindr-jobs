@@ -204,7 +204,7 @@ async def process_job_listing_async(
             async with db_lock:
                 logging.debug("Sending to DB")
                 insert_into_supabase(build_db_object(row, response))
-                asyncio.sleep(random.randint(10, 20))
+                await asyncio.sleep(random.randint(10, 20))
                 logging.debug("Data inserted into Supabase for {row[0]=}")
 
             return parse_response(row, response)
