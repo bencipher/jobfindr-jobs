@@ -214,9 +214,7 @@ async def process_batch(batch, rate_limiter, done_urls):
     # Create tasks for each chunk
     for chunk in batch:
         currr = chunk[0:1] + [chunk[6:8]]
-        if any(
-            lang in chunk[13] for lang in os.environ.get("SKIPPED_LANG").split(",")
-        ) or not re.match(r"^[\x00-\x7F]*$", chunk[13]):
+        if sum(1 for c in chunk[13] if ord(c) > 127) > 100:
             logging.debug(f"Skipping non-English content in chunk: {currr}")
             continue
         if chunk[7] in done_urls:
@@ -282,9 +280,13 @@ async def main():
         batch = rows[i : i + batch_size]
         batch_results = await process_batch(batch, rate_limiter, done_urls)
         results.extend(batch_results)
-        logging.info(f"Finished processing batch {i}/{num_rows}\n waiting for 90 secs")
-
-        await asyncio.sleep(60)  # Wait for 1 minute before processing the next batch
+        if batch_results:
+            logging.info(
+                f"Finished processing batch {i}/{num_rows}\n waiting for 60 secs"
+            )
+            await asyncio.sleep(
+                60
+            )  # Wait for 1 minute before processing the next batch
 
     with open(output_file_path, "a", newline="", encoding="utf-8") as outfile:
         writer = csv.writer(outfile)
