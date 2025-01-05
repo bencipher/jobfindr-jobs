@@ -136,55 +136,43 @@ class RateLimitManager:
 
 @retry(
     retry=retry_if_exception_type(Exception),
-    stop=stop_after_attempt(1),
-    wait=wait_chain(wait_fixed(80), wait_random_exponential(multiplier=1, max=60)),
+    stop=stop_after_attempt(3),
+    wait=wait_random_exponential(multiplier=1, max=60),
 )
 async def classify_listing(
     html_content: str, rate_limiter: RateLimitManager
 ) -> JobModel:
-    logging.debug("Classify_listing called.")
     tokens_used = count_tokens(html_content)
-    logging.debug(f"Tokens used: {tokens_used}")
     response_tokens = 1000
-    break_time = False
-    can_process = await rate_limiter.can_process(tokens_used + response_tokens)
-    logging.debug(f"Can process: {can_process}, Break time: {break_time}")
 
-    while (
-        not await rate_limiter.can_process(tokens_used + response_tokens)
-        and not break_time
-    ):
-        logging.debug("Waiting for rate limiter to allow processing.")
-        await asyncio.sleep(35)
-        break_time = True
+    # Wait for rate-limiting to allow processing
+    while not await rate_limiter.can_process(tokens_used + response_tokens):
+        await asyncio.sleep(30)  # Fixed backoff
 
     try:
-        logging.info("Calling Model with Input")
-        sleep(random.randint(5, 15))
+        logging.info("Calling model with input.")
+        await asyncio.sleep(10)  # Replace blocking sleep
         response = await model.ainvoke({"html_content": html_content})
-        logging.debug(f"Model response: {response}")
 
-        # Check if response is an instance of JobModel
         if not isinstance(response, JobModel):
-            logging.error("Invalid response from LLM. Expected JobModel.")
-            raise ValueError("Invalid or incomplete response from the LLM.")
+            raise ValueError("Invalid response from LLM.")
 
-        delay_duration = random.randint(5, 25)
-        logging.debug(f"Random delay duration: {delay_duration} seconds.")
-        await asyncio.sleep(delay_duration)
+        await asyncio.sleep(5)  # Optional fixed delay
+        await rate_limiter.update_token_usage(tokens_used + response_tokens)
+        return response
 
     except Exception as e:
-        if hasattr(e, 'response') and e.response is not None and e.response.status == 429:
-            retry_after = int(e.response.headers.get('Retry-After', 60))  # Default to 60 seconds if not present
+        if (
+            hasattr(e, "response")
+            and e.response is not None
+            and e.response.status == 429
+        ):
+            retry_after = int(e.response.headers.get("Retry-After", 60))
             logging.warning(f"Rate limit exceeded. Retrying after {retry_after} seconds.")
             await asyncio.sleep(retry_after)
-            return await classify_listing(html_content, rate_limiter)  # Retry the request
-        else:
-            logging.error(f"Error during classification: {e}")
             raise
-
-    await rate_limiter.update_token_usage(tokens_used + response_tokens)
-    return response
+        logging.error(f"Error during classification: {e}")
+        raise
 
 
 async def process_job_listing_async(
@@ -201,14 +189,7 @@ async def process_job_listing_async(
 
                 logging.debug(f"Classification completed for {row[0]=}")
 
-            # Use the mutex lock for database insertion
-            async with db_lock:
-                logging.debug("Sending to DB")
-                insert_into_supabase(build_db_object(row, response), client)
-                await asyncio.sleep(random.randint(2, 5))
-                logging.debug("Data inserted into Supabase for {row[0]=}")
-
-            return parse_response(row, response)
+            return parse_response(row, response), build_db_object(row, response)
         except Exception as e:
             logging.error(f"Error processing row: {e} skipped")
             return [""] * 33
@@ -242,13 +223,16 @@ async def process_batch(batch, rate_limiter, done_urls):
     with tqdm(total=len(tasks), desc="Gathering results") as pbar:
         for future in asyncio.as_completed(tasks):
             try:
-                result = await future
-                results.append(result)
+                _, result = await future
+                if isinstance(result, dict):
+                    results.append(result)
             except Exception as e:
                 logging.error(f"Error processing chunk: {e}")
             finally:
                 pbar.update(1)  # Update progress bar for each completed task
 
+    async with db_lock:
+        await insert_into_supabase(results, client)
     logging.debug(f"Chunk processing results done")
     return results
 
@@ -271,7 +255,7 @@ async def main():
         rows = list(reader)
     new_header = header + parsed_headers
 
-    batch_size = 10  # Adjust batch size as needed (5 to 7, 50, 100)
+    batch_size = 3  # Adjust batch size as needed (5 to 7, 50, 100)
     num_rows = len(rows)
     results = []
     done_urls = get_jobs_urls(client)
