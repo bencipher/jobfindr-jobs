@@ -15,11 +15,11 @@ def connect_to_supabase():
 # Insert data into Supabase
 def insert_into_supabase(data, client):
     try:
-        print(f"Inserting {data["link"]=}")
+        print(f"Inserting {data=}")
         client.table("scraped_data").insert(data).execute()
     except Exception as e:
         print(f"Could not write {data=}")
-        print(f"{data.get("link")} insertion failed: {e}")
+        print(f"{data=} Bulk insertion failed: {e}")
         raise Exception("Database insertion failed") from e
 
 

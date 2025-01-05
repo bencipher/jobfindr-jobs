@@ -208,7 +208,7 @@ async def process_job_listing_async(
 
 async def process_batch(batch, rate_limiter, done_urls):
     logging.debug("Processing a batch of data.")
-    semaphore = asyncio.Semaphore(5)  # Adjust concurrency as needed
+    semaphore = asyncio.Semaphore(3)  # Adjust concurrency as needed
     tasks = []
 
     # Create tasks for each chunk
@@ -243,7 +243,8 @@ async def process_batch(batch, rate_limiter, done_urls):
                 pbar.update(1)  # Update progress bar for each completed task
 
     async with db_lock:
-        await insert_into_supabase(results, client)
+        if results:
+            await insert_into_supabase(results, client)
     logging.debug(f"Chunk processing results done")
     return results
 
@@ -266,7 +267,7 @@ async def main():
         rows = list(reader)
     new_header = header + parsed_headers
 
-    batch_size = 3  # Adjust batch size as needed (5 to 7, 50, 100)
+    batch_size = 5  # Adjust batch size as needed (5 to 7, 50, 100)
     num_rows = len(rows)
     results = []
     done_urls = get_jobs_urls(client)
@@ -281,9 +282,9 @@ async def main():
         batch = rows[i : i + batch_size]
         batch_results = await process_batch(batch, rate_limiter, done_urls)
         results.extend(batch_results)
-        logging.info(f"Finished processing batch {i}/{num_rows}\n waiting for 10 secs")
+        logging.info(f"Finished processing batch {i}/{num_rows}\n waiting for 90 secs")
 
-        await asyncio.sleep(10)  # Wait for 1 minute before processing the next batch
+        await asyncio.sleep(60)  # Wait for 1 minute before processing the next batch
 
     with open(output_file_path, "a", newline="", encoding="utf-8") as outfile:
         writer = csv.writer(outfile)
