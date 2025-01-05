@@ -1,72 +1,35 @@
 import asyncio
-import random
 from time import time, sleep
 from datetime import timedelta
 from typing import List
 import csv
 import os
+from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from pydantic import ValidationError
-from supabase import Client
 from tqdm import tqdm
-from db import connect_to_supabase, get_jobs_urls, insert_into_supabase
+from db import get_jobs_urls, insert_into_supabase
 from models import JobModel
 from parser import build_db_object, parse_response, parsed_headers
-from templates import instruction
-from langchain_core.prompts import PromptTemplate
-from langchain_groq import ChatGroq
+from setup import client, model
 
-from langchain.output_parsers import PydanticOutputParser
 from tenacity import (
     retry,
     stop_after_attempt,
     wait_random_exponential,
-    wait_chain,
-    wait_fixed,
     retry_if_exception_type,
 )
 from tiktoken import get_encoding
-from dotenv import load_dotenv
 import logging
 from collections import deque
-import re
 
-
+load_dotenv()
 # Configure logging
 logging.basicConfig(
     level=logging.DEBUG,  # Changed to DEBUG for more detailed logs
     format="%(asctime)s - %(levelname)s - %(message)s",
 )
 
-load_dotenv()
-client: Client = connect_to_supabase()
-API_KEY = os.environ.get("GROQ_API_KEY")
-MODEL_NAME = os.environ.get("MODEL_NAME")
-
-if not API_KEY or not MODEL_NAME:
-    raise EnvironmentError(
-        "GROQ_API_KEY and MODEL_NAME must be set in environment variables."
-    )
-
-llm = ChatGroq(
-    temperature=0,
-    model_name=MODEL_NAME,
-    api_key=API_KEY,
-)
-
-
-# llm = ChatOpenAI(model="gpt-4o-mini", api_key=os.environ.get("OPENAI_APIKEY"))
-pydantic_parser = PydanticOutputParser(pydantic_object=JobModel)
-
-prompt = PromptTemplate(
-    input_variables=["html_content"],
-    template=instruction,
-    partial_variables={
-        "format_instructions": pydantic_parser.get_format_instructions()
-    },
-)
-
-model = prompt | llm | pydantic_parser
 
 tokenizer = get_encoding("cl100k_base")
 db_lock = asyncio.Lock()
