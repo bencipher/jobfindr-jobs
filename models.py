@@ -118,20 +118,20 @@ class JobModel(BaseModel):
             if isinstance(value, ExperienceLevel):
                 return value
             elif isinstance(value, str):
-                from langchain.prompts import ChatPromptTemplate
+                from langchain.prompts import PromptTemplate
                 from langchain_core.output_parsers import StrOutputParser
 
                 # Template to classify experience level into exactly one option
                 template = """You are a helpful assistant.
-                Classify the given information '{info}' into exactly one of the following experience levels:
+                Classify the given information into exactly one of the following experience levels:
                 Intern, Entry, Middle, Senior, Executive, Middle to Senior.
-                Return only the classification without any additional text or explanation."""
+                Return only the classification without any additional text or explanation.
+                Information: {info}
+                Your Answer:"""
 
-                prompt = ChatPromptTemplate.from_template(template)
+                prompt = PromptTemplate.from_template(template)
                 model = prompt | llm | StrOutputParser()
-                value = model.invoke(
-                    {"info": value}
-                )  # "value" should be the input info
+                value = model.invoke({"info": value})
                 return value
             else:
                 raise ValueError
