@@ -124,7 +124,8 @@ class RateLimitManager:
             await self.check_reset()
             if self.total_session_token + tokens >= self.tpd:
                 logging.warning("Daily token limit exceeded.")
-                return False
+                raise SystemExit("Daily token limit exceeded, terminating script.")
+                # return False
 
             # Calculate tokens used within the last minute
             current_time = time()
@@ -182,6 +183,9 @@ async def classify_listing(
             logging.warning(f"Rate limit exceeded. Retrying after {retry_after} seconds.")
             await asyncio.sleep(retry_after)
             raise
+        if "limit 500000" in str(e):
+            logging.error("Daily token limit of 500000 exceeded, terminating script.")
+            raise SystemExit("Daily token limit exceeded, terminating script.")
         logging.error(f"Error during classification: {e}")
         raise
 
@@ -210,11 +214,18 @@ async def process_batch(batch, rate_limiter, done_urls):
     logging.debug("Processing a batch of data.")
     semaphore = asyncio.Semaphore(3)  # Adjust concurrency as needed
     tasks = []
-
+    bulk_buffer = []
     # Create tasks for each chunk
     for chunk in batch:
         currr = chunk[0:1] + [chunk[6:8]]
-        if sum(1 for c in chunk[13] if ord(c) > 127) > 100:
+        if (
+            sum(
+                1
+                for c in chunk[13]
+                if "\u0600" <= c <= "\u06FF" or "\u4E00" <= c <= "\u9FFF"
+            )
+            > 200
+        ):
             logging.debug(f"Skipping non-English content in chunk: {currr}")
             continue
         if chunk[7] in done_urls:
@@ -228,21 +239,19 @@ async def process_batch(batch, rate_limiter, done_urls):
         )
 
     # Use tqdm to track the progress of gathering results
-    results = []
-    with tqdm(total=len(tasks), desc="Gathering results") as pbar:
-        for future in asyncio.as_completed(tasks):
-            try:
-                _, result = await future
-                if isinstance(result, dict):
-                    results.append(result)
-            except Exception as e:
-                logging.error(f"Error processing chunk: {e}")
-            finally:
-                pbar.update(1)  # Update progress bar for each completed task
+    # Process the tasks concurrently
+
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    # Collect successful results for bulk insertion
+    for _, result in results:
+        print(f"\n\n{_=}\n\n {result=}\n\n")
+        if isinstance(result, dict):  # Only collect valid rows for insertion
+            bulk_buffer.append(result)  # Update progress bar for each completed task
 
     async with db_lock:
         if results:
-            await insert_into_supabase(results, client)
+            insert_into_supabase(bulk_buffer, client)
     logging.debug(f"Chunk processing results done")
     return results
 
