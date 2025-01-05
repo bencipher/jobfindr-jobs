@@ -244,10 +244,13 @@ async def process_batch(batch, rate_limiter, done_urls):
     results = await asyncio.gather(*tasks, return_exceptions=True)
 
     # Collect successful results for bulk insertion
-    for _, result in results:
-        print(f"\n\n{_=}\n\n {result=}\n\n")
-        if isinstance(result, dict):  # Only collect valid rows for insertion
-            bulk_buffer.append(result)  # Update progress bar for each completed task
+    for result in results:
+        if isinstance(result, tuple) and len(result) == 2:
+            _, parsed_result = result
+            if isinstance(parsed_result, dict):  # Only collect valid rows for insertion
+                bulk_buffer.append(parsed_result)
+        else:
+            logging.error(f"Unexpected result format: {result}")
 
     async with db_lock:
         if results:
