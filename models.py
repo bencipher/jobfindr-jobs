@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import List, Optional, Any
 from pydantic import BaseModel, Field, field_validator
-
+from setup import llm
 
 class ExperienceLevel(Enum):
     INTERN = "Intern"
@@ -111,6 +111,35 @@ class JobModel(BaseModel):
             "Middle to Senior",
         ],
     )
+
+    @field_validator("experience_level", mode="before")
+    def validate_experience_level(cls, value) -> Optional[ExperienceLevel]:
+        try:
+            if isinstance(value, ExperienceLevel):
+                return value
+            elif isinstance(value, str):
+                from langchain.prompts import ChatPromptTemplate
+                from langchain_core.output_parsers import StrOutputParser
+
+                # Template to classify experience level into exactly one option
+                template = """You are a helpful assistant.
+                Classify the given information '{info}' into exactly one of the following experience levels:
+                Intern, Entry, Middle, Senior, Executive, Middle to Senior.
+                Return only the classification without any additional text or explanation."""
+
+                prompt = ChatPromptTemplate.from_template(template)
+                model = prompt | llm | StrOutputParser()
+                value = model.invoke(
+                    {"info": value}
+                )  # "value" should be the input info
+                return value
+            else:
+                raise ValueError
+        except ValueError:
+            raise ValueError(
+                "Experience level must be an instance of ExperienceLevel enum or a string."
+            )
+
     education_requirements: Optional[List[str]] = Field(
         None, description="Educational qualifications required for the role."
     )
