@@ -140,9 +140,21 @@ class JobModel(BaseModel):
 
     @field_validator("office_location", mode="before")
     def validate_office_location(cls, value) -> Optional[str]:
-        if isinstance(value, str):
-            return value.strip()
-        return value
+        try:
+            if isinstance(value, str):
+                return value.strip()
+            elif isinstance(value, list):
+                if not all(isinstance(v, str) for v in value):
+                    raise ValueError(
+                        "All elements in the 'office_location' list must be strings."
+                    )
+                return " ".join(v.strip() for v in value)
+            else:
+                raise TypeError(
+                    "The 'office_location' field must be a string or a list of strings."
+                )
+        except TypeError as e:
+            raise ValueError(str(e))
 
     @field_validator("job_requirements", mode="before")
     def validate_job_requirements(cls, value) -> List[str]:
@@ -160,15 +172,40 @@ class JobModel(BaseModel):
     def validate_timezone(cls, value) -> Optional[List[str]]:
         return cls.validate_list_or_string(value, "timezone")
 
+    @field_validator("job_tags", mode="before")
+    def validate_job_tags(cls, value) -> Optional[List[str]]:
+        return cls.validate_list_or_string(value, "job_tags")
+
+    @field_validator("working_hours", mode="before")
+    def validate_working_hours(cls, value) -> Optional[str]:
+        if isinstance(value, str):
+            return value.strip()
+        elif value is None:
+            return None
+        else:
+            raise ValueError("The 'working_hours' field must be a string.")
+
+    @field_validator("application_deadline", mode="before")
+    def validate_application_deadline(cls, value) -> Optional[str]:
+        if isinstance(value, str):
+            return value.strip()
+        elif value is None:
+            return None
+        else:
+            raise ValueError("The 'application_deadline' field must be a string.")
+
     @classmethod
     def validate_list_or_string(
         cls, value: Any, field_name: str
     ) -> Optional[List[str]]:
-        if isinstance(value, list):
-            return [v.strip() for v in value if isinstance(v, str) and v.strip()]
-        elif isinstance(value, str):
-            return [v.strip() for v in value.split(",") if v.strip()]
-        elif value is None:
-            return None
-        else:
-            raise ValueError(f"{field_name} must be a string or a list of strings.")
+        try:
+            if isinstance(value, list):
+                return [v.strip() for v in value if isinstance(v, str) and v.strip()]
+            elif isinstance(value, str):
+                return [v.strip() for v in value.split(",") if v.strip()]
+            elif value is None:
+                return None
+            else:
+                raise ValueError(f"{field_name} must be a string or a list of strings.")
+        except Exception as e:
+            raise ValueError(f"Error processing {field_name}: {str(e)}")
