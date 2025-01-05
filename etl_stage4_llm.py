@@ -216,7 +216,7 @@ async def process_batch(batch, rate_limiter, done_urls):
             logging.error(f"Unexpected result format: {result}")
 
     async with db_lock:
-        if results:
+        if bulk_buffer:
             insert_into_supabase(bulk_buffer, client)
     logging.debug(f"Chunk processing results done")
     return results
