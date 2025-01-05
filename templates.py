@@ -41,6 +41,7 @@ Application Details:
 32. is_pay_hourly: Is the payment hourly?  
 33. is_open_to_relocation: Is the job open to relocation?  
 34. application_method: What is the application method?  
+35. is_tech_job: Can the job be classified as a tech job/role based on overall context?  
 
 Provide the responses directly based on the content of the HTML. 
 If some information is not explicitly stated, deduce it from the 

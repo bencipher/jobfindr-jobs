@@ -158,6 +158,9 @@ class JobModel(BaseModel):
     languages: Optional[List[str]] = Field(
         None, description="Languages specified or inferred for the job."
     )
+    is_tech_job: Optional[bool] = Field(
+        None, description="Determine if the job can be classified as a tech job or not"
+    )
 
     @field_validator("languages", mode="before")
     def validate_languages(cls, value) -> Optional[List[str]]:

@@ -72,6 +72,7 @@ def parse_response(row, response):
         response.working_hours,
         response.timezone,
         ",".join(response.languages) if response.languages else None,
+        response.is_tech_job,
     ]
     logging.debug(f"Parsed data: {parsed_data}")
     return parsed_data
@@ -192,6 +193,7 @@ def build_db_object(existing_row, response):
         "working_hours": response.working_hours,
         "timezone": response.timezone,
         "languages": (",".join(response.languages) if response.languages else None),
+        "is_tech_job": response.is_tech_job,
     }
 
 
@@ -229,4 +231,5 @@ parsed_headers = [
     "working_hours",
     "timezone",
     "languages",
+    "is_tech_job",
 ]
