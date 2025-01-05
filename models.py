@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import List, Optional, Any
 from pydantic import BaseModel, Field, field_validator
-from .llm_init import llm
+from llm_init import llm
 
 class ExperienceLevel(Enum):
     INTERN = "Intern"
