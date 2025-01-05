@@ -77,10 +77,8 @@ def count_tokens(text: str) -> int:
 
 
 class RateLimitManager:
-    # Logging added to all methods
     def __init__(self, tpm, tpd):
         logging.debug(f"Initializing RateLimitManager with TPM: {tpm}, TPD: {tpd}")
-        # self.tokens_used = 0
         self.total_session_token = 0
         self.last_use = time()
         self.tpm = tpm
@@ -89,48 +87,61 @@ class RateLimitManager:
         self.token_usage_timestamps = deque()  # To track timestamps of token usage
 
     async def update_token_usage(self, tokens):
+        """
+        Update token usage and ensure tokens are within the sliding window.
+        """
         logging.debug(f"Updating token usage with {tokens} tokens.")
         async with self.lock:
             current_time = time()
             self.total_session_token += tokens
-            # self.tokens_used += tokens
-            self.token_usage_timestamps.append(
-                (current_time, tokens)
-            )  # Store the timestamp and tokens used
+            self.token_usage_timestamps.append((current_time, tokens))
 
-            # Remove tokens that are older than 60 seconds
+            # Remove tokens that are outside the 60-second window
             while (
                 self.token_usage_timestamps
                 and self.token_usage_timestamps[0][0] < current_time - 60
             ):
-                old_time, old_tokens = self.token_usage_timestamps.popleft()
-                self.tokens_used -= (
-                    old_tokens  # Subtract the tokens that are no longer in the window
-                )
+                self.token_usage_timestamps.popleft()
 
             self.last_use = current_time
 
     async def check_reset(self):
+        """
+        Reset daily token usage if a new day has started.
+        """
         logging.debug("Checking if token usage needs to be reset.")
         now = time()
         if now - self.last_use >= 24 * 3600:
             logging.info("Resetting token usage for the next day.")
-            self.tokens_used = 0
+            self.total_session_token = 0
 
     async def can_process(self, tokens):
+        """
+        Check if the given number of tokens can be processed.
+        """
         logging.debug(f"Checking if {tokens} tokens can be processed.")
         async with self.lock:
             await self.check_reset()
             if self.total_session_token + tokens >= self.tpd:
                 logging.warning("Daily token limit exceeded.")
                 return False
-            # Calculate the sum of tokens used in the last minute
-            tokens_in_last_minute = sum(tk for t, tk in self.token_usage_timestamps if time() - t < 60)
-            logging.info(f"Token used in the past one minute is {tokens_in_last_minute}, adding extra {tokens} will {'exceed' if tokens_in_last_minute + tokens > self.tpm else 'not exceed'} limit")
+
+            # Calculate tokens used within the last minute
+            current_time = time()
+            tokens_in_last_minute = sum(
+                tk for t, tk in self.token_usage_timestamps if current_time - t < 60
+            )
+
+            logging.info(
+                f"Tokens used in the past minute: {tokens_in_last_minute}, "
+                f"adding {tokens} will {'exceed' if tokens_in_last_minute + tokens > self.tpm else 'not exceed'} limit."
+            )
+
             if tokens_in_last_minute + tokens > self.tpm:
                 logging.warning("Minute token limit exceeded.")
                 return False
-            logging.debug(f"{tokens} can be processed")
+
+            logging.debug(f"{tokens} tokens can be processed.")
             return True
 
 
