@@ -228,7 +228,7 @@ async def main():
     rate_limiter = RateLimitManager(tpm, tpd)
     output_file_path = os.environ.get("OUTPUT_FILEPATH")
     input_file_path = os.environ.get("INPUT_FILEPATH")
-    START_ROW = int(os.environ.get("START_ROW", 1250))
+    START_ROW = int(os.environ.get("START_ROW", 2145))
 
     if not os.path.exists(input_file_path):
         logging.error(f"Input file not found: {input_file_path}")

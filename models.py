@@ -186,7 +186,7 @@ class JobModel(BaseModel):
                     "The 'office_location' field must be a string or a list of strings."
                 )
         except TypeError as e:
-            raise ValueError(str(e))
+            return None
 
     @field_validator("job_requirements", mode="before")
     def validate_job_requirements(cls, value) -> List[str]:
@@ -225,6 +225,21 @@ class JobModel(BaseModel):
             return None
         else:
             raise ValueError("The 'application_deadline' field must be a string.")
+
+    @field_validator("job_salary", mode="before")
+    def validate_job_salary(cls, value) -> Optional[str]:
+        if isinstance(value, list):
+            return [str(v) for v in value if isinstance(v, (str, int, float))]
+        elif isinstance(value, dict):
+            return ", ".join(f"{k}: {v}" for k, v in value.items())
+        elif isinstance(value, str):
+            return value.strip()
+        elif value is None:
+            return None
+        else:
+            raise ValueError(
+                "The 'job_salary' field must be a string, list, or dictionary."
+            )
 
     @classmethod
     def validate_list_or_string(
