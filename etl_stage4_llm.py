@@ -1,12 +1,9 @@
 import asyncio
-from time import time, sleep
-from datetime import timedelta
+from time import time
 from typing import List
 import csv
 import os
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
-from pydantic import ValidationError
 from tqdm import tqdm
 from db import get_jobs_urls, insert_into_supabase
 from models import JobModel
