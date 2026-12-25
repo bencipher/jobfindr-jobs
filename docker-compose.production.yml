@@ -54,8 +54,9 @@ services:
         max-file: "3"
 
 networks:
+  # Keep the bridge private to Docker; the only host entry is the loopback port above.
   jobfindr-db:
-    internal: true
+    driver: bridge
 
 volumes:
   jobfindr_pgdata:
