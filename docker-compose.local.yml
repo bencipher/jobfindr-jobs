@@ -1,0 +1,24 @@
+# Local-only PostgreSQL container for debugging Jobfindr ETL via .vscode/launch.json.
+# Start: docker compose -f docker-compose.local.yml up -d --wait
+# Stop:  docker compose -f docker-compose.local.yml down
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: jobfindr-local-postgres
+    environment:
+      POSTGRES_DB: jobfindr
+      POSTGRES_USER: jobfindr
+      POSTGRES_PASSWORD: "${JOBFINDR_LOCAL_DB_PASSWORD:?Set the local development password}"
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - jobfindr_local_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobfindr -d jobfindr"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  jobfindr_local_pgdata:
